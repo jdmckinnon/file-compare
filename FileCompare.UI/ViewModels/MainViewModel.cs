@@ -135,6 +135,8 @@ public sealed partial class InspectedItemViewModel : ObservableObject
     public bool HasPreviewImage => PreviewImage is not null;
 }
 
+public sealed record ComparisonModeOption(ComparisonMode Mode, string DisplayName, string Description);
+
 public sealed partial class MainViewModel : ObservableObject
 {
     private const int MaxInspectedItems = 3;
@@ -164,6 +166,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public MainViewModel()
     {
+        _selectedModeOption = AvailableModes[0];
         FilteredGroupsView = CollectionViewSource.GetDefaultView(DuplicateGroups);
         FilteredGroupsView.Filter = FilterGroup;
     }
@@ -172,18 +175,21 @@ public sealed partial class MainViewModel : ObservableObject
     public int InspectedColumns => Math.Max(1, InspectedItems.Count);
     public string InspectorHeaderText => $"File Inspector ({InspectedItems.Count}/{MaxInspectedItems})";
 
-    public IReadOnlyList<ComparisonMode> AvailableModes { get; } =
+    public IReadOnlyList<ComparisonModeOption> AvailableModes { get; } =
     [
-        ComparisonMode.MetadataAndMedia,
-        ComparisonMode.ExactContent,
-        ComparisonMode.ExactContentAndName
+        new(ComparisonMode.MetadataAndMedia, "Metadata & Media",
+            "Finds exact duplicates (even if renamed) plus image/video near-duplicates sharing embedded metadata."),
+        new(ComparisonMode.ExactContent, "Exact Content",
+            "Finds byte-for-byte identical files regardless of file name."),
+        new(ComparisonMode.ExactContentAndName, "Exact Content & Name",
+            "Finds byte-for-byte identical files that also share the same file name.")
     ];
 
     [ObservableProperty]
     private string _selectedFolder = string.Empty;
 
     [ObservableProperty]
-    private ComparisonMode _selectedMode = ComparisonMode.MetadataAndMedia;
+    private ComparisonModeOption _selectedModeOption;
 
     [ObservableProperty]
     private bool _useCache = true;
@@ -210,6 +216,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isLightboxOpen;
+
+    [ObservableProperty]
+    private bool _isHelpOpen;
 
     [ObservableProperty]
     private BitmapImage? _lightboxImage;
@@ -289,7 +298,7 @@ public sealed partial class MainViewModel : ObservableObject
         var options = new ScanOptions
         {
             RootPaths = [SelectedFolder],
-            Mode = SelectedMode,
+            Mode = SelectedModeOption.Mode,
             UseCache = UseCache
         };
 
@@ -513,7 +522,18 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void InspectPreviousGroup()
+    {
+        StepInspectedGroup(-1);
+    }
+
+    [RelayCommand]
     private void InspectNextGroup()
+    {
+        StepInspectedGroup(1);
+    }
+
+    private void StepInspectedGroup(int delta)
     {
         var visibleGroups = FilteredGroupsView.Cast<DuplicateGroupViewModel>().ToList();
         if (visibleGroups.Count == 0)
@@ -528,17 +548,13 @@ public sealed partial class MainViewModel : ObservableObject
             current = visibleGroups.FirstOrDefault(g => g.Items.Contains(firstItem));
         }
 
-        int currentIndex = current is not null ? visibleGroups.IndexOf(current) : -1;
-        int nextIndex = currentIndex + 1;
-        if (nextIndex >= visibleGroups.Count)
-        {
-            nextIndex = 0;
-        }
+        int currentIndex = current is not null ? visibleGroups.IndexOf(current) : (delta > 0 ? -1 : 0);
+        int targetIndex = (currentIndex + delta + visibleGroups.Count) % visibleGroups.Count;
 
-        var nextGroup = visibleGroups[nextIndex];
+        var targetGroup = visibleGroups[targetIndex];
         ClearInspector();
-        _activeInspectedGroup = nextGroup;
-        foreach (var item in nextGroup.Items.Take(MaxInspectedItems))
+        _activeInspectedGroup = targetGroup;
+        foreach (var item in targetGroup.Items.Take(MaxInspectedItems))
         {
             item.IsInspected = true;
             InspectedItems.Add(new InspectedItemViewModel(item, LoadPreview(item)));
@@ -550,6 +566,12 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
     }
+
+    [RelayCommand]
+    private void OpenHelp() => IsHelpOpen = true;
+
+    [RelayCommand]
+    private void CloseHelp() => IsHelpOpen = false;
 
     [RelayCommand]
     private void RemoveInspectedItem(InspectedItemViewModel? slot)

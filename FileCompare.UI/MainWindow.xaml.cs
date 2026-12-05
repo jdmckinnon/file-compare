@@ -44,9 +44,16 @@ public partial class MainWindow : FluentWindow
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && _viewModel.IsLightboxOpen)
+        if (e.Key == Key.Escape)
         {
-            _viewModel.CloseLightboxCommand.Execute(null);
+            if (_viewModel.IsLightboxOpen)
+            {
+                _viewModel.CloseLightboxCommand.Execute(null);
+            }
+            else if (_viewModel.IsHelpOpen)
+            {
+                _viewModel.CloseHelpCommand.Execute(null);
+            }
         }
     }
 

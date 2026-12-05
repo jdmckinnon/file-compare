@@ -43,6 +43,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <ui:TextBox Grid.Column="0"
@@ -58,37 +59,47 @@
 
                 <ComboBox Grid.Column="2"
                           ItemsSource="{Binding AvailableModes}"
-                          SelectedItem="{Binding SelectedMode}"
+                          SelectedItem="{Binding SelectedModeOption}"
+                          DisplayMemberPath="DisplayName"
+                          ToolTip="{Binding SelectedModeOption.Description}"
                           Margin="0,0,12,0"
                           VerticalContentAlignment="Center" />
 
                 <CheckBox Grid.Column="3"
                           Content="SQLite Cache"
                           IsChecked="{Binding UseCache}"
+                          ToolTip="Saves file hashes in a local SQLite cache (%LocalAppData%\FileCompare\hash_cache.db) to skip re-hashing unchanged files on repeat scans. Uncheck to force fresh hashing from disk."
                           VerticalAlignment="Center"
                           Margin="0,0,12,0" />
 
-                <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="0,0,10,0">
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="0,0,8,0">
                     <ui:Button Content="Scan"
                                Icon="{ui:SymbolIcon Search24}"
                                Appearance="Primary"
                                Command="{Binding StartScanCommand}"
                                IsEnabled="{Binding IsScanning, Converter={StaticResource InvertBoolConverter}}"
                                Visibility="{Binding IsScanning, Converter={StaticResource InvertBoolToVisConverter}}"
-                               MinWidth="100" />
+                               MinWidth="96" />
                     <ui:Button Content="Cancel"
                                Icon="{ui:SymbolIcon Dismiss24}"
                                Appearance="Danger"
                                Command="{Binding CancelScanCommand}"
                                Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"
-                               MinWidth="100" />
+                               MinWidth="96" />
                 </StackPanel>
 
                 <ui:Button Grid.Column="5"
                            Content="{Binding ThemeToggleText}"
                            Icon="{ui:SymbolIcon WeatherSunny24}"
                            Command="{Binding ToggleThemeCommand}"
-                           MinWidth="92" />
+                           Margin="0,0,8,0"
+                           MinWidth="86" />
+
+                <ui:Button Grid.Column="6"
+                           Content="Help"
+                           Icon="{ui:SymbolIcon QuestionCircle24}"
+                           Command="{Binding OpenHelpCommand}"
+                           MinWidth="80" />
             </Grid>
         </Border>
 
@@ -343,6 +354,10 @@
                     <DockPanel Grid.Row="0" Margin="0,0,0,10">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
                                     Visibility="{Binding HasInspectedItems, Converter={StaticResource BoolToVis}}">
+                            <ui:Button Content="Prev Group"
+                                       Icon="{ui:SymbolIcon ArrowLeft24}"
+                                       Command="{Binding InspectPreviousGroupCommand}"
+                                       Padding="8,4" FontSize="11" Margin="0,0,6,0" />
                             <ui:Button Content="Next Group"
                                        Icon="{ui:SymbolIcon ArrowRight24}"
                                        Command="{Binding InspectNextGroupCommand}"
@@ -517,6 +532,67 @@
                                 <ScaleTransform ScaleX="{Binding LightboxZoom}" ScaleY="{Binding LightboxZoom}" />
                             </Image.LayoutTransform>
                         </Image>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Help Guide Overlay -->
+        <Grid Grid.RowSpan="5"
+              Background="#CC000000"
+              Visibility="{Binding IsHelpOpen, Converter={StaticResource BoolToVis}}">
+            <Border Margin="60,40" Padding="20" CornerRadius="10" MaxWidth="820"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                        <ui:Button DockPanel.Dock="Right"
+                                   Content="Close (Esc)"
+                                   Icon="{ui:SymbolIcon Dismiss24}"
+                                   Command="{Binding CloseHelpCommand}" />
+                        <TextBlock Text="File Compare — Quick Start &amp; Controls Guide"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="1. Scanning a Folder" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12">
+                                Click Browse... to choose a folder (supports up to 1,000,000+ files and 6,000+ folders), pick a Comparison Mode, and click Scan.
+                            </TextBlock>
+
+                            <TextBlock Text="2. Comparison Modes" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12">
+                                • Metadata &amp; Media: Finds exact duplicates (even if renamed) plus image/video near-duplicates sharing EXIF/media metadata. (Verify media-only matches visually before deleting.)
+                                &#x0a;• Exact Content: Finds byte-for-byte identical files (BLAKE3) regardless of file name.
+                                &#x0a;• Exact Content &amp; Name: Finds byte-for-byte identical files that also share the same file name.
+                            </TextBlock>
+
+                            <TextBlock Text="3. SQLite Cache" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12">
+                                When checked, file hashes are stored locally (%LocalAppData%\FileCompare\hash_cache.db) so repeat scans skip unchanged files. Uncheck to force fresh hashing directly from disk.
+                            </TextBlock>
+
+                            <TextBlock Text="4. Filtering &amp; File Inspector" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12">
+                                • Use the filter bar above the results to filter by file name, path, extension, or Match Type (All Matches, Exact, Exact + Name, Exact (Renamed), Media Metadata).
+                                &#x0a;• Click any file row (or Inspect Group on a group header) to view up to 3 files side-by-side in the File Inspector. An eye icon marks rows currently shown.
+                                &#x0a;• Use Prev Group / Next Group in the File Inspector to step through groups, or click any preview image to zoom in the Lightbox.
+                            </TextBlock>
+
+                            <TextBlock Text="5. Selecting &amp; Removing Duplicates" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap">
+                                • Checkboxes mark files for removal: red "Will delete" badges will be sent to the Windows Recycle Bin; green "Will keep" badges are preserved.
+                                &#x0a;• Auto-Select rules (Keep Oldest, Keep Newest, Keep Shortest Path) automatically mark duplicates for removal while keeping one file per group.
+                                &#x0a;• Use Clear Selected (N) to uncheck all files, or Move Selected to Recycle Bin to safely remove checked files after confirmation.
+                            </TextBlock>
+                        </StackPanel>
                     </ScrollViewer>
                 </Grid>
             </Border>

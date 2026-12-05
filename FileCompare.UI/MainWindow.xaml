@@ -177,8 +177,10 @@
                               VerticalContentAlignment="Center" />
                 </Grid>
 
-                <ListBox Grid.Row="1"
+                <ListBox x:Name="GroupsListBox"
+                         Grid.Row="1"
                          ItemsSource="{Binding FilteredGroupsView}"
+                         SelectedItem="{Binding SelectedGroup}"
                          Background="{DynamicResource LayerFillColorDefaultBrush}"
                          BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                          BorderThickness="1"
@@ -404,6 +406,12 @@
                                                            Command="{Binding DataContext.RemoveInspectedItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                            CommandParameter="{Binding}"
                                                            Padding="6,2" FontSize="11" Margin="6,0,0,0" />
+                                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
+                                                    <CheckBox IsChecked="{Binding Item.IsSelected}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                    <Border Padding="6,2" CornerRadius="10" Background="{Binding Item.StatusBadgeColor}" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Item.StatusBadgeText}" FontSize="9" FontWeight="Bold" Foreground="White" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Text="{Binding FileName}"
                                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                            FontWeight="SemiBold"
@@ -442,15 +450,34 @@
                                                 <Run Text="{Binding MetadataSummary, Mode=OneWay}" />
                                             </TextBlock>
 
+                                            <TextBlock Text="Dates (Local)" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="10" />
+                                            <TextBlock Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6">
+                                                <Run Text="Created: " FontWeight="SemiBold" /><Run Text="{Binding CreatedFormatted, Mode=OneWay}" />
+                                                <LineBreak />
+                                                <Run Text="Modified: " FontWeight="SemiBold" /><Run Text="{Binding ModifiedFormatted, Mode=OneWay}" />
+                                                <LineBreak />
+                                                <Run Text="Accessed: " FontWeight="SemiBold" /><Run Text="{Binding AccessedFormatted, Mode=OneWay}" />
+                                            </TextBlock>
+
                                             <TextBlock Text="BLAKE3 Hash" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="10" />
                                             <TextBlock Text="{Binding HashPreview}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontFamily="Consolas" FontSize="11" Margin="0,0,0,8" />
 
-                                            <ui:Button Content="Open in Explorer"
-                                                       Icon="{ui:SymbolIcon FolderOpen20}"
-                                                       Command="{Binding DataContext.OpenContainingFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                       CommandParameter="{Binding Item}"
-                                                       HorizontalAlignment="Stretch"
-                                                       Padding="8,5" />
+                                            <UniformGrid Columns="2" Rows="1">
+                                                <ui:Button Content="Explorer"
+                                                           Icon="{ui:SymbolIcon FolderOpen20}"
+                                                           Command="{Binding DataContext.OpenContainingFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                           CommandParameter="{Binding Item}"
+                                                           HorizontalAlignment="Stretch"
+                                                           Margin="0,0,4,0"
+                                                           Padding="6,5" />
+                                                <ui:Button Content="Attributes"
+                                                           Icon="{ui:SymbolIcon Info24}"
+                                                           Command="{Binding DataContext.OpenAttributesCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                           CommandParameter="{Binding}"
+                                                           HorizontalAlignment="Stretch"
+                                                           Margin="4,0,0,0"
+                                                           Padding="6,5" />
+                                            </UniformGrid>
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
@@ -593,6 +620,59 @@
                                 &#x0a;• Use Clear Selected (N) to uncheck all files, or Move Selected to Recycle Bin to safely remove checked files after confirmation.
                             </TextBlock>
                         </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- File Attributes Overlay -->
+        <Grid Grid.RowSpan="5"
+              Background="#CC000000"
+              Visibility="{Binding IsAttributesOpen, Converter={StaticResource BoolToVis}}">
+            <Border Margin="80,50" Padding="20" CornerRadius="10" MaxWidth="760"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                        <ui:Button DockPanel.Dock="Right"
+                                   Content="Close (Esc)"
+                                   Icon="{ui:SymbolIcon Dismiss24}"
+                                   Command="{Binding CloseAttributesCommand}" />
+                        <TextBlock Text="{Binding AttributesTitle}"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   FontSize="16" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding InspectedAttributes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Padding="8,6" Margin="0,2" CornerRadius="4"
+                                            Background="{DynamicResource LayerFillColorDefaultBrush}"
+                                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="150" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Name}"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       FontWeight="SemiBold" FontSize="12" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Value}"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                       TextWrapping="Wrap" FontSize="12" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </ScrollViewer>
                 </Grid>
             </Border>

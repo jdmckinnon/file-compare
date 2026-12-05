@@ -119,6 +119,9 @@ public sealed partial class InspectedItemViewModel : ObservableObject
     {
         Item = item;
         PreviewImage = previewImage;
+        CreatedFormatted = item.Model.CreationTimeUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+        ModifiedFormatted = item.Model.LastWriteTimeUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+        AccessedFormatted = ReadAccessedTime(item.FullPath);
     }
 
     [ObservableProperty]
@@ -132,8 +135,27 @@ public sealed partial class InspectedItemViewModel : ObservableObject
     public string SizeFormatted => Item.SizeFormatted;
     public string MetadataSummary => Item.MetadataSummary;
     public string HashPreview => Item.HashPreview;
+    public string CreatedFormatted { get; }
+    public string ModifiedFormatted { get; }
+    public string AccessedFormatted { get; }
     public bool HasPreviewImage => PreviewImage is not null;
+
+    private static string ReadAccessedTime(string path)
+    {
+        try
+        {
+            return File.Exists(path)
+                ? File.GetLastAccessTime(path).ToString("yyyy-MM-dd HH:mm:ss")
+                : "—";
+        }
+        catch
+        {
+            return "—";
+        }
+    }
 }
+
+public sealed record FileAttributeEntry(string Name, string Value);
 
 public sealed record ComparisonModeOption(ComparisonMode Mode, string DisplayName, string Description);
 
@@ -146,6 +168,12 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<DuplicateGroupViewModel> DuplicateGroups { get; } = [];
     public ICollectionView FilteredGroupsView { get; }
     public ObservableCollection<InspectedItemViewModel> InspectedItems { get; } = [];
+    public ObservableCollection<FileAttributeEntry> InspectedAttributes { get; } = [];
+
+    public event Action<DuplicateGroupViewModel>? ScrollToGroupRequested;
+
+    [ObservableProperty]
+    private DuplicateGroupViewModel? _selectedGroup;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ClearSelectedButtonText))]
@@ -219,6 +247,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isHelpOpen;
+
+    [ObservableProperty]
+    private bool _isAttributesOpen;
+
+    [ObservableProperty]
+    private string _attributesTitle = string.Empty;
 
     [ObservableProperty]
     private BitmapImage? _lightboxImage;
@@ -477,10 +511,69 @@ public sealed partial class MainViewModel : ObservableObject
         InspectedItems.Add(new InspectedItemViewModel(item, LoadPreview(item)));
         RefreshInspectorDiffs();
         RefreshGroupInspectedStates();
+        SelectedGroup = targetGroup;
+        ScrollToGroupRequested?.Invoke(targetGroup);
         OnPropertyChanged(nameof(HasInspectedItems));
         OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
     }
+
+    [RelayCommand]
+    private void OpenAttributes(InspectedItemViewModel? slot)
+    {
+        if (slot is null)
+        {
+            return;
+        }
+
+        InspectedAttributes.Clear();
+        AttributesTitle = $"File Attributes — {slot.FileName}";
+        var model = slot.Item.Model;
+
+        InspectedAttributes.Add(new("File Name", model.FileName));
+        InspectedAttributes.Add(new("Full Path", model.FullPath));
+        InspectedAttributes.Add(new("Directory", model.DirectoryPath));
+        InspectedAttributes.Add(new("Extension", Path.GetExtension(model.FileName)));
+        InspectedAttributes.Add(new("Size", $"{slot.SizeFormatted} ({model.SizeBytes:N0} bytes)"));
+        InspectedAttributes.Add(new("Created", slot.CreatedFormatted));
+        InspectedAttributes.Add(new("Modified", slot.ModifiedFormatted));
+        InspectedAttributes.Add(new("Accessed", slot.AccessedFormatted));
+        InspectedAttributes.Add(new("BLAKE3 Hash", model.FullHashHex ?? "—"));
+
+        try
+        {
+            if (File.Exists(model.FullPath))
+            {
+                var info = new FileInfo(model.FullPath);
+                InspectedAttributes.Add(new("File Attributes", info.Attributes.ToString()));
+                InspectedAttributes.Add(new("Read-Only", info.IsReadOnly ? "Yes" : "No"));
+            }
+        }
+        catch
+        {
+            // Ignore attribute read errors
+        }
+
+        if (model.Metadata is { } meta)
+        {
+            InspectedAttributes.Add(new("Media Kind", meta.Kind.ToString()));
+            if (meta.Width.HasValue && meta.Height.HasValue)
+                InspectedAttributes.Add(new("Dimensions", $"{meta.Width} × {meta.Height}"));
+            if (meta.DateTakenUtc.HasValue)
+                InspectedAttributes.Add(new("Date Taken (UTC)", meta.DateTakenUtc.Value.ToString("yyyy-MM-dd HH:mm:ss")));
+            if (!string.IsNullOrWhiteSpace(meta.CameraModel))
+                InspectedAttributes.Add(new("Camera Model", meta.CameraModel));
+            if (meta.Duration.HasValue)
+                InspectedAttributes.Add(new("Duration", meta.Duration.Value.ToString(@"hh\:mm\:ss\.fff")));
+            if (!string.IsNullOrWhiteSpace(meta.Codec))
+                InspectedAttributes.Add(new("Codec", meta.Codec));
+        }
+
+        IsAttributesOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseAttributes() => IsAttributesOpen = false;
 
     [RelayCommand]
     private void ToggleInspectGroup(DuplicateGroupViewModel? group)
@@ -516,10 +609,69 @@ public sealed partial class MainViewModel : ObservableObject
 
         RefreshInspectorDiffs();
         RefreshGroupInspectedStates();
+        SelectedGroup = targetGroup;
+        ScrollToGroupRequested?.Invoke(targetGroup);
         OnPropertyChanged(nameof(HasInspectedItems));
         OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
     }
+
+    [RelayCommand]
+    private void OpenAttributes(InspectedItemViewModel? slot)
+    {
+        if (slot is null)
+        {
+            return;
+        }
+
+        InspectedAttributes.Clear();
+        AttributesTitle = $"File Attributes — {slot.FileName}";
+        var model = slot.Item.Model;
+
+        InspectedAttributes.Add(new("File Name", model.FileName));
+        InspectedAttributes.Add(new("Full Path", model.FullPath));
+        InspectedAttributes.Add(new("Directory", model.DirectoryPath));
+        InspectedAttributes.Add(new("Extension", Path.GetExtension(model.FileName)));
+        InspectedAttributes.Add(new("Size", $"{slot.SizeFormatted} ({model.SizeBytes:N0} bytes)"));
+        InspectedAttributes.Add(new("Created", slot.CreatedFormatted));
+        InspectedAttributes.Add(new("Modified", slot.ModifiedFormatted));
+        InspectedAttributes.Add(new("Accessed", slot.AccessedFormatted));
+        InspectedAttributes.Add(new("BLAKE3 Hash", model.FullHashHex ?? "—"));
+
+        try
+        {
+            if (File.Exists(model.FullPath))
+            {
+                var info = new FileInfo(model.FullPath);
+                InspectedAttributes.Add(new("File Attributes", info.Attributes.ToString()));
+                InspectedAttributes.Add(new("Read-Only", info.IsReadOnly ? "Yes" : "No"));
+            }
+        }
+        catch
+        {
+            // Ignore attribute read errors
+        }
+
+        if (model.Metadata is { } meta)
+        {
+            InspectedAttributes.Add(new("Media Kind", meta.Kind.ToString()));
+            if (meta.Width.HasValue && meta.Height.HasValue)
+                InspectedAttributes.Add(new("Dimensions", $"{meta.Width} × {meta.Height}"));
+            if (meta.DateTakenUtc.HasValue)
+                InspectedAttributes.Add(new("Date Taken (UTC)", meta.DateTakenUtc.Value.ToString("yyyy-MM-dd HH:mm:ss")));
+            if (!string.IsNullOrWhiteSpace(meta.CameraModel))
+                InspectedAttributes.Add(new("Camera Model", meta.CameraModel));
+            if (meta.Duration.HasValue)
+                InspectedAttributes.Add(new("Duration", meta.Duration.Value.ToString(@"hh\:mm\:ss\.fff")));
+            if (!string.IsNullOrWhiteSpace(meta.Codec))
+                InspectedAttributes.Add(new("Codec", meta.Codec));
+        }
+
+        IsAttributesOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseAttributes() => IsAttributesOpen = false;
 
     [RelayCommand]
     private void InspectPreviousGroup()
@@ -562,10 +714,69 @@ public sealed partial class MainViewModel : ObservableObject
 
         RefreshInspectorDiffs();
         RefreshGroupInspectedStates();
+        SelectedGroup = targetGroup;
+        ScrollToGroupRequested?.Invoke(targetGroup);
         OnPropertyChanged(nameof(HasInspectedItems));
         OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
     }
+
+    [RelayCommand]
+    private void OpenAttributes(InspectedItemViewModel? slot)
+    {
+        if (slot is null)
+        {
+            return;
+        }
+
+        InspectedAttributes.Clear();
+        AttributesTitle = $"File Attributes — {slot.FileName}";
+        var model = slot.Item.Model;
+
+        InspectedAttributes.Add(new("File Name", model.FileName));
+        InspectedAttributes.Add(new("Full Path", model.FullPath));
+        InspectedAttributes.Add(new("Directory", model.DirectoryPath));
+        InspectedAttributes.Add(new("Extension", Path.GetExtension(model.FileName)));
+        InspectedAttributes.Add(new("Size", $"{slot.SizeFormatted} ({model.SizeBytes:N0} bytes)"));
+        InspectedAttributes.Add(new("Created", slot.CreatedFormatted));
+        InspectedAttributes.Add(new("Modified", slot.ModifiedFormatted));
+        InspectedAttributes.Add(new("Accessed", slot.AccessedFormatted));
+        InspectedAttributes.Add(new("BLAKE3 Hash", model.FullHashHex ?? "—"));
+
+        try
+        {
+            if (File.Exists(model.FullPath))
+            {
+                var info = new FileInfo(model.FullPath);
+                InspectedAttributes.Add(new("File Attributes", info.Attributes.ToString()));
+                InspectedAttributes.Add(new("Read-Only", info.IsReadOnly ? "Yes" : "No"));
+            }
+        }
+        catch
+        {
+            // Ignore attribute read errors
+        }
+
+        if (model.Metadata is { } meta)
+        {
+            InspectedAttributes.Add(new("Media Kind", meta.Kind.ToString()));
+            if (meta.Width.HasValue && meta.Height.HasValue)
+                InspectedAttributes.Add(new("Dimensions", $"{meta.Width} × {meta.Height}"));
+            if (meta.DateTakenUtc.HasValue)
+                InspectedAttributes.Add(new("Date Taken (UTC)", meta.DateTakenUtc.Value.ToString("yyyy-MM-dd HH:mm:ss")));
+            if (!string.IsNullOrWhiteSpace(meta.CameraModel))
+                InspectedAttributes.Add(new("Camera Model", meta.CameraModel));
+            if (meta.Duration.HasValue)
+                InspectedAttributes.Add(new("Duration", meta.Duration.Value.ToString(@"hh\:mm\:ss\.fff")));
+            if (!string.IsNullOrWhiteSpace(meta.Codec))
+                InspectedAttributes.Add(new("Codec", meta.Codec));
+        }
+
+        IsAttributesOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseAttributes() => IsAttributesOpen = false;
 
     [RelayCommand]
     private void OpenHelp() => IsHelpOpen = true;
@@ -585,10 +796,69 @@ public sealed partial class MainViewModel : ObservableObject
         InspectedItems.Remove(slot);
         RefreshInspectorDiffs();
         RefreshGroupInspectedStates();
+        SelectedGroup = targetGroup;
+        ScrollToGroupRequested?.Invoke(targetGroup);
         OnPropertyChanged(nameof(HasInspectedItems));
         OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
     }
+
+    [RelayCommand]
+    private void OpenAttributes(InspectedItemViewModel? slot)
+    {
+        if (slot is null)
+        {
+            return;
+        }
+
+        InspectedAttributes.Clear();
+        AttributesTitle = $"File Attributes — {slot.FileName}";
+        var model = slot.Item.Model;
+
+        InspectedAttributes.Add(new("File Name", model.FileName));
+        InspectedAttributes.Add(new("Full Path", model.FullPath));
+        InspectedAttributes.Add(new("Directory", model.DirectoryPath));
+        InspectedAttributes.Add(new("Extension", Path.GetExtension(model.FileName)));
+        InspectedAttributes.Add(new("Size", $"{slot.SizeFormatted} ({model.SizeBytes:N0} bytes)"));
+        InspectedAttributes.Add(new("Created", slot.CreatedFormatted));
+        InspectedAttributes.Add(new("Modified", slot.ModifiedFormatted));
+        InspectedAttributes.Add(new("Accessed", slot.AccessedFormatted));
+        InspectedAttributes.Add(new("BLAKE3 Hash", model.FullHashHex ?? "—"));
+
+        try
+        {
+            if (File.Exists(model.FullPath))
+            {
+                var info = new FileInfo(model.FullPath);
+                InspectedAttributes.Add(new("File Attributes", info.Attributes.ToString()));
+                InspectedAttributes.Add(new("Read-Only", info.IsReadOnly ? "Yes" : "No"));
+            }
+        }
+        catch
+        {
+            // Ignore attribute read errors
+        }
+
+        if (model.Metadata is { } meta)
+        {
+            InspectedAttributes.Add(new("Media Kind", meta.Kind.ToString()));
+            if (meta.Width.HasValue && meta.Height.HasValue)
+                InspectedAttributes.Add(new("Dimensions", $"{meta.Width} × {meta.Height}"));
+            if (meta.DateTakenUtc.HasValue)
+                InspectedAttributes.Add(new("Date Taken (UTC)", meta.DateTakenUtc.Value.ToString("yyyy-MM-dd HH:mm:ss")));
+            if (!string.IsNullOrWhiteSpace(meta.CameraModel))
+                InspectedAttributes.Add(new("Camera Model", meta.CameraModel));
+            if (meta.Duration.HasValue)
+                InspectedAttributes.Add(new("Duration", meta.Duration.Value.ToString(@"hh\:mm\:ss\.fff")));
+            if (!string.IsNullOrWhiteSpace(meta.Codec))
+                InspectedAttributes.Add(new("Codec", meta.Codec));
+        }
+
+        IsAttributesOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseAttributes() => IsAttributesOpen = false;
 
     [RelayCommand]
     private void ClearInspector()

@@ -19,6 +19,11 @@ public partial class MainWindow : FluentWindow
         Resources.Add("InvertBoolToVisConverter", new InvertBoolToVisConverter());
         InitializeComponent();
         DataContext = _viewModel;
+        _viewModel.ScrollToGroupRequested += group =>
+        {
+            GroupsListBox.UpdateLayout();
+            GroupsListBox.ScrollIntoView(group);
+        };
     }
 
     private void FileItem_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -49,6 +54,10 @@ public partial class MainWindow : FluentWindow
             if (_viewModel.IsLightboxOpen)
             {
                 _viewModel.CloseLightboxCommand.Execute(null);
+            }
+            else if (_viewModel.IsAttributesOpen)
+            {
+                _viewModel.CloseAttributesCommand.Execute(null);
             }
             else if (_viewModel.IsHelpOpen)
             {

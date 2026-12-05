@@ -5,7 +5,7 @@
                  xmlns:services="clr-namespace:FileCompare.Core.Services;assembly=FileCompare.Core"
                  Title="File Compare — Windows 11 Duplicate Finder"
                  Icon="pack://application:,,,/Assets/app.ico"
-                 Width="1220" Height="780"
+                 Width="1240" Height="780"
                  MinWidth="960" MinHeight="600"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
@@ -31,12 +31,15 @@
         </ui:TitleBar>
 
         <!-- Top Controls -->
-        <Border Grid.Row="1" Margin="16,8,16,8" Padding="14" CornerRadius="8" Background="#1F242D" BorderBrush="#2E3440" BorderThickness="1">
+        <Border Grid.Row="1" Margin="16,8,16,8" Padding="14" CornerRadius="8"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="210" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
@@ -61,26 +64,33 @@
                           Content="SQLite Cache"
                           IsChecked="{Binding UseCache}"
                           VerticalAlignment="Center"
-                          Margin="0,0,14,0" />
+                          Margin="0,0,12,0" />
 
-                <StackPanel Grid.Column="4" Orientation="Horizontal">
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="0,0,10,0">
                     <ui:Button Content="Scan"
                                Appearance="Primary"
                                Command="{Binding StartScanCommand}"
                                IsEnabled="{Binding IsScanning, Converter={StaticResource InvertBoolConverter}}"
                                Visibility="{Binding IsScanning, Converter={StaticResource InvertBoolToVisConverter}}"
-                               MinWidth="100" />
+                               MinWidth="96" />
                     <ui:Button Content="Cancel"
                                Appearance="Danger"
                                Command="{Binding CancelScanCommand}"
                                Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"
-                               MinWidth="100" />
+                               MinWidth="96" />
                 </StackPanel>
+
+                <ui:Button Grid.Column="5"
+                           Content="{Binding ThemeToggleText}"
+                           Command="{Binding ToggleThemeCommand}"
+                           MinWidth="98" />
             </Grid>
         </Border>
 
         <!-- Stats & Progress Strip -->
-        <Border Grid.Row="2" Margin="16,0,16,8" Padding="12" CornerRadius="8" Background="#181C24" BorderBrush="#2E3440" BorderThickness="1">
+        <Border Grid.Row="2" Margin="16,0,16,8" Padding="12" CornerRadius="8"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -89,30 +99,30 @@
 
                 <UniformGrid Grid.Row="0" Columns="5">
                     <StackPanel>
-                        <TextBlock Text="Files Scanned" Foreground="#9AA4B2" FontSize="11" />
-                        <TextBlock Text="{Binding FilesScannedText}" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Files Scanned" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" />
+                        <TextBlock Text="{Binding FilesScannedText}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="18" FontWeight="SemiBold" />
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Text="Folders Scanned" Foreground="#9AA4B2" FontSize="11" />
-                        <TextBlock Text="{Binding FoldersScannedText}" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Folders Scanned" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" />
+                        <TextBlock Text="{Binding FoldersScannedText}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="18" FontWeight="SemiBold" />
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Text="Duplicate Groups" Foreground="#9AA4B2" FontSize="11" />
-                        <TextBlock Text="{Binding GroupsFoundText}" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Duplicate Groups" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" />
+                        <TextBlock Text="{Binding GroupsFoundText}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="18" FontWeight="SemiBold" />
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Text="Reclaimable Space" Foreground="#9AA4B2" FontSize="11" />
-                        <TextBlock Text="{Binding PotentialSavingsText}" FontSize="18" FontWeight="SemiBold" Foreground="#6CC644" />
+                        <TextBlock Text="Reclaimable Space" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" />
+                        <TextBlock Text="{Binding PotentialSavingsText}" FontSize="18" FontWeight="SemiBold" Foreground="#2EA043" />
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Text="Elapsed" Foreground="#9AA4B2" FontSize="11" />
-                        <TextBlock Text="{Binding ElapsedText}" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Elapsed" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" />
+                        <TextBlock Text="{Binding ElapsedText}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="18" FontWeight="SemiBold" />
                     </StackPanel>
                 </UniformGrid>
 
                 <StackPanel Grid.Row="1" Margin="0,8,0,0">
                     <ProgressBar Height="4" IsIndeterminate="{Binding IsScanning}" Value="0" />
-                    <TextBlock Text="{Binding StatusText}" Foreground="#9AA4B2" FontSize="12" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -127,45 +137,105 @@
             <!-- Virtualized Duplicate Groups List -->
             <ListBox Grid.Column="0"
                      ItemsSource="{Binding DuplicateGroups}"
-                     Background="#151820"
-                     BorderBrush="#2E3440"
+                     Background="{DynamicResource LayerFillColorDefaultBrush}"
+                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                      BorderThickness="1"
                      VirtualizingPanel.IsVirtualizing="True"
                      VirtualizingPanel.VirtualizationMode="Recycling"
                      ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      Margin="0,0,10,0">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="4,2" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="ItemBorder"
+                                            Background="{TemplateBinding Background}"
+                                            BorderBrush="Transparent"
+                                            BorderThickness="1.5"
+                                            CornerRadius="6">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource ControlStrokeColorSecondaryBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <Border Padding="10" Margin="0,4" CornerRadius="6" Background="#1D222B" BorderBrush="#2E3440" BorderThickness="1">
+                        <Border Padding="10" CornerRadius="6"
+                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,6">
                                     <Border DockPanel.Dock="Left" Padding="6,2" CornerRadius="4" Background="#2B4C7E" Margin="0,0,8,0">
                                         <TextBlock Text="{Binding MatchBadge}" FontSize="10" FontWeight="Bold" Foreground="White" />
                                     </Border>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding WastedFormatted}" Foreground="#6CC644" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding HeaderTitle}" FontWeight="SemiBold" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding WastedFormatted}" Foreground="#2EA043" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding HeaderTitle}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                 </DockPanel>
-                                <TextBlock Text="{Binding MatchReason}" Foreground="#9AA4B2" FontSize="11" Margin="0,0,0,6" />
+                                <TextBlock Text="{Binding MatchReason}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" Margin="0,0,0,6" TextWrapping="Wrap" />
 
                                 <ItemsControl ItemsSource="{Binding Items}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Padding="6,4" Margin="0,2" CornerRadius="4" Background="#151820"
+                                            <Border Padding="8,6" Margin="0,2" CornerRadius="4"
+                                                    Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                                    BorderThickness="1"
+                                                    ToolTip="{Binding FullPath}"
+                                                    Cursor="Hand"
                                                     MouseLeftButtonUp="FileItem_MouseLeftButtonUp">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="180" />
                                                         <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="90" />
-                                                        <ColumnDefinition Width="125" />
+                                                        <ColumnDefinition Width="85" />
+                                                        <ColumnDefinition Width="120" />
                                                     </Grid.ColumnDefinitions>
 
-                                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding FileName}" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                    <TextBlock Grid.Column="2" Text="{Binding DirectoryPath}" Foreground="#9AA4B2" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                    <TextBlock Grid.Column="3" Text="{Binding SizeFormatted}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                    <TextBlock Grid.Column="4" Text="{Binding ModifiedFormatted}" Foreground="#9AA4B2" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Top" Margin="0,2,10,0" />
+
+                                                    <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                                        <TextBlock Text="{Binding FileName}"
+                                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                                   FontWeight="SemiBold"
+                                                                   TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding DirectoryPath}"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                   FontSize="11"
+                                                                   TextWrapping="Wrap"
+                                                                   Margin="0,2,0,0" />
+                                                    </StackPanel>
+
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding SizeFormatted}"
+                                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                               HorizontalAlignment="Right"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,0,8,0" />
+
+                                                    <TextBlock Grid.Column="3"
+                                                               Text="{Binding ModifiedFormatted}"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                               FontSize="11"
+                                                               HorizontalAlignment="Right"
+                                                               VerticalAlignment="Center" />
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -178,26 +248,38 @@
             </ListBox>
 
             <!-- Inspector & Image Preview -->
-            <Border Grid.Column="1" Padding="12" CornerRadius="8" Background="#181C24" BorderBrush="#2E3440" BorderThickness="1">
+            <Border Grid.Column="1" Padding="12" CornerRadius="8"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <TextBlock Text="File Inspector" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" />
+                        <TextBlock Text="File Inspector" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" />
 
-                        <Border Height="220" CornerRadius="6" Background="#101318" BorderBrush="#2E3440" BorderThickness="1" Margin="0,0,0,12">
+                        <Border Height="220" CornerRadius="6"
+                                Background="{DynamicResource LayerFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" Margin="0,0,0,12">
                             <Image Source="{Binding PreviewImage}" Stretch="Uniform" />
                         </Border>
 
-                        <TextBlock Text="File Name" Foreground="#9AA4B2" FontSize="11" />
-                        <TextBlock Text="{Binding InspectedFile.FileName, FallbackValue='Select a file to inspect'}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <TextBlock Text="File Name" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" />
+                        <TextBlock Text="{Binding InspectedFile.FileName, FallbackValue='Select a file to inspect'}"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,8" />
 
-                        <TextBlock Text="Full Path" Foreground="#9AA4B2" FontSize="11" />
-                        <TextBlock Text="{Binding InspectedFile.FullPath, FallbackValue='—'}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,8" />
+                        <TextBlock Text="Full Path" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" />
+                        <TextBlock Text="{Binding InspectedFile.FullPath, FallbackValue='—'}"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   TextWrapping="Wrap" FontSize="11" Margin="0,0,0,8" />
 
-                        <TextBlock Text="Media Metadata" Foreground="#9AA4B2" FontSize="11" />
-                        <TextBlock Text="{Binding InspectedFile.MetadataSummary, FallbackValue='—'}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <TextBlock Text="Media Metadata" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" />
+                        <TextBlock Text="{Binding InspectedFile.MetadataSummary, FallbackValue='—'}"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   TextWrapping="Wrap" Margin="0,0,0,8" />
 
-                        <TextBlock Text="BLAKE3 Hash" Foreground="#9AA4B2" FontSize="11" />
-                        <TextBlock Text="{Binding InspectedFile.HashPreview, FallbackValue='—'}" FontFamily="Consolas" FontSize="11" Margin="0,0,0,12" />
+                        <TextBlock Text="BLAKE3 Hash" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" />
+                        <TextBlock Text="{Binding InspectedFile.HashPreview, FallbackValue='—'}"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   FontFamily="Consolas" FontSize="11" Margin="0,0,0,12" />
 
                         <ui:Button Content="Open in Explorer"
                                    Command="{Binding OpenContainingFolderCommand}"
@@ -209,10 +291,12 @@
         </Grid>
 
         <!-- Bottom Action Bar -->
-        <Border Grid.Row="4" Margin="16,0,16,12" Padding="12" CornerRadius="8" Background="#1F242D" BorderBrush="#2E3440" BorderThickness="1">
+        <Border Grid.Row="4" Margin="16,0,16,12" Padding="12" CornerRadius="8"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                    <TextBlock Text="Auto-Select:" VerticalAlignment="Center" Foreground="#9AA4B2" Margin="0,0,10,0" />
+                    <TextBlock Text="Auto-Select:" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,10,0" />
                     <ui:Button Content="Keep Oldest" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.OldestCreationDate}" Margin="0,0,8,0" />
                     <ui:Button Content="Keep Newest" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.NewestModifiedDate}" Margin="0,0,8,0" />
                     <ui:Button Content="Keep Shortest Path" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.ShortestPath}" />

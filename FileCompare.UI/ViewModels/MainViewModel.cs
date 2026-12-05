@@ -95,6 +95,22 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _useCache = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ThemeToggleText))]
+    private bool _isDarkTheme = true;
+
+    public string ThemeToggleText => IsDarkTheme ? "Light Mode" : "Dark Mode";
+
+    [RelayCommand]
+    private void ToggleTheme()
+    {
+        IsDarkTheme = !IsDarkTheme;
+        Wpf.Ui.Appearance.ApplicationThemeManager.Apply(
+            IsDarkTheme
+                ? Wpf.Ui.Appearance.ApplicationTheme.Dark
+                : Wpf.Ui.Appearance.ApplicationTheme.Light);
+    }
+
+    [ObservableProperty]
     private bool _isScanning;
 
     [ObservableProperty]

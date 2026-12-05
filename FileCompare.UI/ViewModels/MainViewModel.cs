@@ -192,6 +192,15 @@ public sealed partial class MainViewModel : ObservableObject
         "Media Metadata"
     ];
 
+    public IReadOnlyList<string> SortOptions { get; } =
+    [
+        "Reclaimable Space",
+        "File Name (A-Z)",
+        "File Name (Z-A)",
+        "Path (A-Z)",
+        "Path (Z-A)"
+    ];
+
     public MainViewModel()
     {
         _selectedModeOption = AvailableModes[0];
@@ -241,6 +250,11 @@ public sealed partial class MainViewModel : ObservableObject
     private string _selectedMatchFilter = "All Matches";
 
     partial void OnSelectedMatchFilterChanged(string value) => FilteredGroupsView.Refresh();
+
+    [ObservableProperty]
+    private string _selectedSortOption = "Reclaimable Space";
+
+    partial void OnSelectedSortOptionChanged(string value) => ApplyGroupSort();
 
     [ObservableProperty]
     private bool _isLightboxOpen;
@@ -355,6 +369,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 DuplicateGroups.Add(new DuplicateGroupViewModel(group, UpdateSelectedCount));
             }
+            ApplyGroupSort();
             UpdateSelectedCount();
 
             FilesScannedText = $"{result.TotalFilesScanned:N0}";
@@ -753,6 +768,41 @@ public sealed partial class MainViewModel : ObservableObject
             slot.HasMetadataDifference = metaDiffers;
             slot.HasSizeDifference = sizeDiffers;
         }
+    }
+
+    private void ApplyGroupSort()
+    {
+        if (DuplicateGroups.Count <= 1)
+        {
+            return;
+        }
+
+        IOrderedEnumerable<DuplicateGroupViewModel> ordered = SelectedSortOption switch
+        {
+            "File Name (A-Z)" => DuplicateGroups.OrderBy(
+                g => g.Items.Min(i => i.FileName, StringComparer.OrdinalIgnoreCase) ?? string.Empty,
+                StringComparer.OrdinalIgnoreCase),
+            "File Name (Z-A)" => DuplicateGroups.OrderByDescending(
+                g => g.Items.Min(i => i.FileName, StringComparer.OrdinalIgnoreCase) ?? string.Empty,
+                StringComparer.OrdinalIgnoreCase),
+            "Path (A-Z)" => DuplicateGroups.OrderBy(
+                g => g.Items.Min(i => i.FullPath, StringComparer.OrdinalIgnoreCase) ?? string.Empty,
+                StringComparer.OrdinalIgnoreCase),
+            "Path (Z-A)" => DuplicateGroups.OrderByDescending(
+                g => g.Items.Min(i => i.FullPath, StringComparer.OrdinalIgnoreCase) ?? string.Empty,
+                StringComparer.OrdinalIgnoreCase),
+            _ => DuplicateGroups
+                .OrderByDescending(g => g.Model.WastedBytes)
+                .ThenByDescending(g => g.Items.Count)
+        };
+
+        var sorted = ordered.ToList();
+        DuplicateGroups.Clear();
+        foreach (var group in sorted)
+        {
+            DuplicateGroups.Add(group);
+        }
+        FilteredGroupsView.Refresh();
     }
 
     private bool FilterGroup(object obj)

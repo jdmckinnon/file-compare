@@ -158,10 +158,11 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- Inline Search & Match-Type Filter Bar -->
+                <!-- Inline Search, Match-Type Filter & Sort Bar -->
                 <Grid Grid.Row="0" Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="150" />
                         <ColumnDefinition Width="170" />
                     </Grid.ColumnDefinitions>
 
@@ -174,6 +175,14 @@
                     <ComboBox Grid.Column="1"
                               ItemsSource="{Binding MatchFilterOptions}"
                               SelectedItem="{Binding SelectedMatchFilter}"
+                              ToolTip="Filter by match type"
+                              Margin="0,0,8,0"
+                              VerticalContentAlignment="Center" />
+
+                    <ComboBox Grid.Column="2"
+                              ItemsSource="{Binding SortOptions}"
+                              SelectedItem="{Binding SelectedSortOption}"
+                              ToolTip="Sort duplicate groups"
                               VerticalContentAlignment="Center" />
                 </Grid>
 

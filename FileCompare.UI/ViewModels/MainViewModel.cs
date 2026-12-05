@@ -24,6 +24,9 @@ public sealed partial class DuplicateFileItemViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSelected;
 
+    [ObservableProperty]
+    private bool _isInspected;
+
     partial void OnIsSelectedChanged(bool value) => Model.IsSelected = value;
 
     public string FileName => Model.FileName;
@@ -72,11 +75,35 @@ public sealed class DuplicateGroupViewModel
     public string WastedFormatted => $"Reclaimable: {DuplicateFileItemViewModel.FormatBytes(Model.WastedBytes)}";
 }
 
+public sealed class InspectedItemViewModel
+{
+    public DuplicateFileItemViewModel Item { get; }
+    public BitmapImage? PreviewImage { get; }
+
+    public InspectedItemViewModel(DuplicateFileItemViewModel item, BitmapImage? previewImage)
+    {
+        Item = item;
+        PreviewImage = previewImage;
+    }
+
+    public string FileName => Item.FileName;
+    public string FullPath => Item.FullPath;
+    public string SizeFormatted => Item.SizeFormatted;
+    public string MetadataSummary => Item.MetadataSummary;
+    public string HashPreview => Item.HashPreview;
+    public bool HasPreviewImage => PreviewImage is not null;
+}
+
 public sealed partial class MainViewModel : ObservableObject
 {
+    private const int MaxInspectedItems = 3;
     private CancellationTokenSource? _cts;
 
     public ObservableCollection<DuplicateGroupViewModel> DuplicateGroups { get; } = [];
+    public ObservableCollection<InspectedItemViewModel> InspectedItems { get; } = [];
+
+    public bool HasInspectedItems => InspectedItems.Count > 0;
+    public string InspectorHeaderText => $"File Inspector ({InspectedItems.Count}/{MaxInspectedItems})";
 
     public IReadOnlyList<ComparisonMode> AvailableModes { get; } =
     [
@@ -131,17 +158,6 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _elapsedText = "00:00";
 
-    [ObservableProperty]
-    private DuplicateFileItemViewModel? _inspectedFile;
-
-    [ObservableProperty]
-    private BitmapImage? _previewImage;
-
-    partial void OnInspectedFileChanged(DuplicateFileItemViewModel? value)
-    {
-        LoadPreview(value);
-    }
-
     [RelayCommand]
     private void BrowseFolder()
     {
@@ -174,7 +190,7 @@ public sealed partial class MainViewModel : ObservableObject
         _cts = new CancellationTokenSource();
         IsScanning = true;
         DuplicateGroups.Clear();
-        InspectedFile = null;
+        ClearInspector();
         StatusText = "Starting scan...";
 
         var options = new ScanOptions
@@ -277,6 +293,13 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         var (deleted, failed, reclaimed) = FileActionService.MoveSelectedToRecycleBin(selected.Select(s => s.Model));
+        foreach (var slot in InspectedItems.ToList())
+        {
+            if (!File.Exists(slot.FullPath))
+            {
+                RemoveInspectedItem(slot);
+            }
+        }
         foreach (var groupVm in DuplicateGroups.ToList())
         {
             for (int i = groupVm.Items.Count - 1; i >= 0; i--)
@@ -298,8 +321,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OpenContainingFolder(DuplicateFileItemViewModel? item)
     {
-        var target = item ?? InspectedFile;
-        if (target is null || !File.Exists(target.FullPath))
+        if (item is null || !File.Exists(item.FullPath))
         {
             return;
         }
@@ -307,22 +329,69 @@ public sealed partial class MainViewModel : ObservableObject
         Process.Start(new ProcessStartInfo
         {
             FileName = "explorer.exe",
-            Arguments = $"/select,\"{target.FullPath}\"",
+            Arguments = $"/select,\"{item.FullPath}\"",
             UseShellExecute = true
         });
     }
 
-    private void LoadPreview(DuplicateFileItemViewModel? item)
+    public void ToggleInspectFile(DuplicateFileItemViewModel item)
     {
-        PreviewImage = null;
-        if (item is null || !File.Exists(item.FullPath))
+        var existing = InspectedItems.FirstOrDefault(s => ReferenceEquals(s.Item, item));
+        if (existing is not null)
+        {
+            RemoveInspectedItem(existing);
+            return;
+        }
+
+        if (InspectedItems.Count >= MaxInspectedItems)
+        {
+            var oldest = InspectedItems[0];
+            oldest.Item.IsInspected = false;
+            InspectedItems.RemoveAt(0);
+        }
+
+        item.IsInspected = true;
+        InspectedItems.Add(new InspectedItemViewModel(item, LoadPreview(item)));
+        OnPropertyChanged(nameof(HasInspectedItems));
+        OnPropertyChanged(nameof(InspectorHeaderText));
+    }
+
+    [RelayCommand]
+    private void RemoveInspectedItem(InspectedItemViewModel? slot)
+    {
+        if (slot is null)
         {
             return;
         }
 
+        slot.Item.IsInspected = false;
+        InspectedItems.Remove(slot);
+        OnPropertyChanged(nameof(HasInspectedItems));
+        OnPropertyChanged(nameof(InspectorHeaderText));
+    }
+
+    [RelayCommand]
+    private void ClearInspector()
+    {
+        foreach (var slot in InspectedItems)
+        {
+            slot.Item.IsInspected = false;
+        }
+        InspectedItems.Clear();
+        OnPropertyChanged(nameof(HasInspectedItems));
+        OnPropertyChanged(nameof(InspectorHeaderText));
+    }
+
+    private static BitmapImage? LoadPreview(DuplicateFileItemViewModel? item)
+    {
+        if (item is null || !File.Exists(item.FullPath))
+        {
+            return null;
+        }
+
         if (MediaMetadataExtractor.ClassifyExtension(item.FileName) != MediaKind.Image)
         {
-            return;
+            return null;
         }
 
         try
@@ -330,15 +399,15 @@ public sealed partial class MainViewModel : ObservableObject
             var bmp = new BitmapImage();
             bmp.BeginInit();
             bmp.UriSource = new Uri(item.FullPath);
-            bmp.DecodePixelWidth = 360;
+            bmp.DecodePixelWidth = 400;
             bmp.CacheOption = BitmapCacheOption.OnLoad;
             bmp.EndInit();
             bmp.Freeze();
-            PreviewImage = bmp;
+            return bmp;
         }
         catch
         {
-            PreviewImage = null;
+            return null;
         }
     }
 }

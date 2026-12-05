@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using FileCompare.UI.ViewModels;
 using Wpf.Ui.Controls;
 
@@ -21,10 +23,28 @@ public partial class MainWindow : FluentWindow
 
     private void FileItem_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (e.OriginalSource is DependencyObject dep && FindAncestor<CheckBox>(dep) is not null)
+        {
+            return;
+        }
+
         if (sender is FrameworkElement { DataContext: DuplicateFileItemViewModel item })
         {
-            _viewModel.InspectedFile = item;
+            _viewModel.ToggleInspectFile(item);
         }
+    }
+
+    private static T? FindAncestor<T>(DependencyObject current) where T : DependencyObject
+    {
+        while (current is not null)
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
     }
 }
 

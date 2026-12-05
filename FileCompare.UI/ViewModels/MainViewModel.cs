@@ -103,6 +103,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<InspectedItemViewModel> InspectedItems { get; } = [];
 
     public bool HasInspectedItems => InspectedItems.Count > 0;
+    public int InspectedColumns => Math.Max(1, InspectedItems.Count);
     public string InspectorHeaderText => $"File Inspector ({InspectedItems.Count}/{MaxInspectedItems})";
 
     public IReadOnlyList<ComparisonMode> AvailableModes { get; } =
@@ -353,6 +354,7 @@ public sealed partial class MainViewModel : ObservableObject
         item.IsInspected = true;
         InspectedItems.Add(new InspectedItemViewModel(item, LoadPreview(item)));
         OnPropertyChanged(nameof(HasInspectedItems));
+        OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
     }
 
@@ -367,6 +369,7 @@ public sealed partial class MainViewModel : ObservableObject
         slot.Item.IsInspected = false;
         InspectedItems.Remove(slot);
         OnPropertyChanged(nameof(HasInspectedItems));
+        OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
     }
 
@@ -379,6 +382,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         InspectedItems.Clear();
         OnPropertyChanged(nameof(HasInspectedItems));
+        OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
     }
 

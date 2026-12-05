@@ -5,7 +5,7 @@
                  xmlns:services="clr-namespace:FileCompare.Core.Services;assembly=FileCompare.Core"
                  Title="File Compare — Windows 11 Duplicate Finder"
                  Icon="pack://application:,,,/Assets/app.ico"
-                 Width="1240" Height="780"
+                 Width="1380" Height="820"
                  MinWidth="960" MinHeight="600"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
@@ -132,7 +132,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="420" />
                 <ColumnDefinition Width="6" />
-                <ColumnDefinition Width="460" MinWidth="320" />
+                <ColumnDefinition Width="620" MinWidth="320" />
             </Grid.ColumnDefinitions>
 
             <!-- Virtualized Duplicate Groups List -->
@@ -214,12 +214,12 @@
 
                                                     <ui:SymbolIcon Grid.Column="1"
                                                                    Symbol="Eye24"
-                                                                   FontSize="16"
+                                                                   FontSize="24"
                                                                    Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"
                                                                    Visibility="{Binding IsInspected, Converter={StaticResource BoolToVis}}"
                                                                    ToolTip="Shown in File Inspector"
-                                                                   VerticalAlignment="Top"
-                                                                   Margin="0,3,8,0" />
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="0,0,10,0" />
 
                                                     <StackPanel Grid.Column="2" Margin="0,0,10,0">
                                                         <TextBlock Text="{Binding FileName}"
@@ -291,12 +291,17 @@
                                Margin="16"
                                Visibility="{Binding HasInspectedItems, Converter={StaticResource InvertBoolToVisConverter}}" />
 
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                   Visibility="{Binding HasInspectedItems, Converter={StaticResource BoolToVis}}">
                         <ItemsControl ItemsSource="{Binding InspectedItems}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="{Binding InspectedColumns}" Rows="1" VerticalAlignment="Top" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Padding="10" Margin="0,0,0,10" CornerRadius="6"
+                                    <Border Padding="10" Margin="0,0,8,0" CornerRadius="6"
                                             Background="{DynamicResource LayerFillColorDefaultBrush}"
                                             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                                         <StackPanel>

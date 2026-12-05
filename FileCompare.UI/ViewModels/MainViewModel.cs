@@ -128,6 +128,7 @@ public sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<string> MatchFilterOptions { get; } =
     [
         "All Matches",
+        "Exact",
         "Exact + Name",
         "Exact (Renamed)",
         "Media Metadata"
@@ -555,6 +556,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         bool matchFilterOk = SelectedMatchFilter switch
         {
+            "Exact" => group.Model.MatchType is DuplicateMatchType.ExactContentAndName or DuplicateMatchType.ExactContentDifferentName,
             "Exact + Name" => group.Model.MatchType == DuplicateMatchType.ExactContentAndName,
             "Exact (Renamed)" => group.Model.MatchType == DuplicateMatchType.ExactContentDifferentName,
             "Media Metadata" => group.Model.MatchType == DuplicateMatchType.MediaMetadataMatch,
@@ -570,9 +572,11 @@ public sealed partial class MainViewModel : ObservableObject
             return true;
         }
 
-        return group.Items.Any(i =>
-            i.FileName.Contains(FilterText, StringComparison.OrdinalIgnoreCase) ||
-            i.DirectoryPath.Contains(FilterText, StringComparison.OrdinalIgnoreCase));
+        return group.MatchBadge.Contains(FilterText, StringComparison.OrdinalIgnoreCase) ||
+               group.MatchReason.Contains(FilterText, StringComparison.OrdinalIgnoreCase) ||
+               group.Items.Any(i =>
+                   i.FileName.Contains(FilterText, StringComparison.OrdinalIgnoreCase) ||
+                   i.DirectoryPath.Contains(FilterText, StringComparison.OrdinalIgnoreCase));
     }
 
     private static BitmapImage? LoadPreview(DuplicateFileItemViewModel? item, int decodeWidth = 400)

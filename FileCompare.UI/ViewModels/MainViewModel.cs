@@ -1,0 +1,328 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FileCompare.Core.Models;
+using FileCompare.Core.Services;
+using Microsoft.Win32;
+
+namespace FileCompare.UI.ViewModels;
+
+public sealed partial class DuplicateFileItemViewModel : ObservableObject
+{
+    public DuplicateFileItem Model { get; }
+
+    public DuplicateFileItemViewModel(DuplicateFileItem model)
+    {
+        Model = model;
+        _isSelected = model.IsSelected;
+    }
+
+    [ObservableProperty]
+    private bool _isSelected;
+
+    partial void OnIsSelectedChanged(bool value) => Model.IsSelected = value;
+
+    public string FileName => Model.FileName;
+    public string DirectoryPath => Model.DirectoryPath;
+    public string FullPath => Model.FullPath;
+    public string SizeFormatted => FormatBytes(Model.SizeBytes);
+    public string ModifiedFormatted => Model.LastWriteTimeUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+    public string MetadataSummary => Model.Metadata?.Summary ?? "—";
+    public string HashPreview => string.IsNullOrEmpty(Model.FullHashHex) ? "—" : Model.FullHashHex[..Math.Min(16, Model.FullHashHex.Length)] + "…";
+
+    public static string FormatBytes(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double size = bytes;
+        int unit = 0;
+        while (size >= 1024 && unit < units.Length - 1)
+        {
+            size /= 1024;
+            unit++;
+        }
+        return $"{size:0.##} {units[unit]}";
+    }
+}
+
+public sealed class DuplicateGroupViewModel
+{
+    public DuplicateGroup Model { get; }
+    public ObservableCollection<DuplicateFileItemViewModel> Items { get; }
+
+    public DuplicateGroupViewModel(DuplicateGroup model)
+    {
+        Model = model;
+        Items = new ObservableCollection<DuplicateFileItemViewModel>(
+            model.Items.Select(i => new DuplicateFileItemViewModel(i)));
+    }
+
+    public string HeaderTitle => $"Group #{Model.GroupId} — {Items.Count} files ({DuplicateFileItemViewModel.FormatBytes(Model.FileSizeBytes)} each)";
+    public string MatchBadge => Model.MatchType switch
+    {
+        DuplicateMatchType.ExactContentAndName => "EXACT + NAME",
+        DuplicateMatchType.ExactContentDifferentName => "EXACT (RENAMED)",
+        DuplicateMatchType.MediaMetadataMatch => "MEDIA METADATA",
+        _ => "MATCH"
+    };
+    public string MatchReason => Model.MatchReason;
+    public string WastedFormatted => $"Reclaimable: {DuplicateFileItemViewModel.FormatBytes(Model.WastedBytes)}";
+}
+
+public sealed partial class MainViewModel : ObservableObject
+{
+    private CancellationTokenSource? _cts;
+
+    public ObservableCollection<DuplicateGroupViewModel> DuplicateGroups { get; } = [];
+
+    public IReadOnlyList<ComparisonMode> AvailableModes { get; } =
+    [
+        ComparisonMode.MetadataAndMedia,
+        ComparisonMode.ExactContent,
+        ComparisonMode.ExactContentAndName
+    ];
+
+    [ObservableProperty]
+    private string _selectedFolder = string.Empty;
+
+    [ObservableProperty]
+    private ComparisonMode _selectedMode = ComparisonMode.MetadataAndMedia;
+
+    [ObservableProperty]
+    private bool _useCache = true;
+
+    [ObservableProperty]
+    private bool _isScanning;
+
+    [ObservableProperty]
+    private string _statusText = "Select a folder to scan for duplicate files.";
+
+    [ObservableProperty]
+    private string _filesScannedText = "0";
+
+    [ObservableProperty]
+    private string _foldersScannedText = "0";
+
+    [ObservableProperty]
+    private string _groupsFoundText = "0";
+
+    [ObservableProperty]
+    private string _potentialSavingsText = "0 B";
+
+    [ObservableProperty]
+    private string _elapsedText = "00:00";
+
+    [ObservableProperty]
+    private DuplicateFileItemViewModel? _inspectedFile;
+
+    [ObservableProperty]
+    private BitmapImage? _previewImage;
+
+    partial void OnInspectedFileChanged(DuplicateFileItemViewModel? value)
+    {
+        LoadPreview(value);
+    }
+
+    [RelayCommand]
+    private void BrowseFolder()
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Select Folder to Scan for Duplicates",
+            Multiselect = false
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            SelectedFolder = dialog.FolderName;
+        }
+    }
+
+    [RelayCommand]
+    private async Task StartScanAsync()
+    {
+        if (IsScanning)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(SelectedFolder) || !Directory.Exists(SelectedFolder))
+        {
+            MessageBox.Show("Please select an existing folder to scan.", "Invalid Folder",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        _cts = new CancellationTokenSource();
+        IsScanning = true;
+        DuplicateGroups.Clear();
+        InspectedFile = null;
+        StatusText = "Starting scan...";
+
+        var options = new ScanOptions
+        {
+            RootPaths = [SelectedFolder],
+            Mode = SelectedMode,
+            UseCache = UseCache
+        };
+
+        var progress = new Progress<ScanProgress>(p =>
+        {
+            FilesScannedText = $"{p.FilesScanned:N0}";
+            FoldersScannedText = $"{p.FoldersScanned:N0}";
+            GroupsFoundText = $"{p.DuplicateGroupsFound:N0}";
+            PotentialSavingsText = DuplicateFileItemViewModel.FormatBytes(p.PotentialSavingsBytes);
+            ElapsedText = p.Elapsed.ToString(@"mm\:ss");
+            StatusText = $"[{p.Stage}] {p.CurrentStatus}";
+        });
+
+        try
+        {
+            var scanner = new DuplicateScanner();
+            var result = await scanner.ScanAsync(options, progress, _cts.Token);
+
+            foreach (var group in result.Groups)
+            {
+                DuplicateGroups.Add(new DuplicateGroupViewModel(group));
+            }
+
+            FilesScannedText = $"{result.TotalFilesScanned:N0}";
+            FoldersScannedText = $"{result.TotalFoldersScanned:N0}";
+            GroupsFoundText = $"{result.Groups.Count:N0}";
+            PotentialSavingsText = DuplicateFileItemViewModel.FormatBytes(result.PotentialSavingsBytes);
+            ElapsedText = result.Elapsed.ToString(@"mm\:ss\.ff");
+            StatusText = $"Completed: {result.Groups.Count:N0} duplicate groups found ({result.ErrorsSkipped} skipped).";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Scan cancelled.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Error: {ex.Message}";
+            MessageBox.Show(ex.Message, "Scan Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsScanning = false;
+            _cts?.Dispose();
+            _cts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelScan()
+    {
+        _cts?.Cancel();
+        StatusText = "Cancelling...";
+    }
+
+    [RelayCommand]
+    private void ApplyKeepRule(KeepRule rule)
+    {
+        var models = DuplicateGroups.Select(g => g.Model).ToList();
+        FileActionService.ApplyKeepRule(models, rule);
+        foreach (var groupVm in DuplicateGroups)
+        {
+            foreach (var itemVm in groupVm.Items)
+            {
+                itemVm.IsSelected = itemVm.Model.IsSelected;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void MoveSelectedToRecycleBin()
+    {
+        var selected = DuplicateGroups
+            .SelectMany(g => g.Items)
+            .Where(i => i.IsSelected)
+            .ToList();
+
+        if (selected.Count == 0)
+        {
+            MessageBox.Show("No files are selected for removal.", "Nothing Selected",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        long totalBytes = selected.Sum(i => i.Model.SizeBytes);
+        var confirm = MessageBox.Show(
+            $"Move {selected.Count:N0} selected file(s) ({DuplicateFileItemViewModel.FormatBytes(totalBytes)}) to the Windows Recycle Bin?",
+            "Confirm Recycle Bin",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        var (deleted, failed, reclaimed) = FileActionService.MoveSelectedToRecycleBin(selected.Select(s => s.Model));
+        foreach (var groupVm in DuplicateGroups.ToList())
+        {
+            for (int i = groupVm.Items.Count - 1; i >= 0; i--)
+            {
+                if (groupVm.Items[i].IsSelected && !File.Exists(groupVm.Items[i].FullPath))
+                {
+                    groupVm.Items.RemoveAt(i);
+                }
+            }
+            if (groupVm.Items.Count <= 1)
+            {
+                DuplicateGroups.Remove(groupVm);
+            }
+        }
+
+        StatusText = $"Moved {deleted:N0} file(s) to Recycle Bin ({DuplicateFileItemViewModel.FormatBytes(reclaimed)} reclaimed, {failed} failed).";
+    }
+
+    [RelayCommand]
+    private void OpenContainingFolder(DuplicateFileItemViewModel? item)
+    {
+        var target = item ?? InspectedFile;
+        if (target is null || !File.Exists(target.FullPath))
+        {
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "explorer.exe",
+            Arguments = $"/select,\"{target.FullPath}\"",
+            UseShellExecute = true
+        });
+    }
+
+    private void LoadPreview(DuplicateFileItemViewModel? item)
+    {
+        PreviewImage = null;
+        if (item is null || !File.Exists(item.FullPath))
+        {
+            return;
+        }
+
+        if (MediaMetadataExtractor.ClassifyExtension(item.FileName) != MediaKind.Image)
+        {
+            return;
+        }
+
+        try
+        {
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.UriSource = new Uri(item.FullPath);
+            bmp.DecodePixelWidth = 360;
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.EndInit();
+            bmp.Freeze();
+            PreviewImage = bmp;
+        }
+        catch
+        {
+            PreviewImage = null;
+        }
+    }
+}

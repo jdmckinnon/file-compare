@@ -1,0 +1,25 @@
+# Build outputs
+bin/
+obj/
+publish/
+out/
+artifacts/
+
+# IDE & user-specific files
+.vs/
+.vscode/
+*.user
+*.suo
+*.sln.docstates
+
+# Test & cache outputs
+TestResults/
+*.trx
+*.coverage
+*.db
+*.db-wal
+*.db-shm
+
+# OS files
+Thumbs.db
+Desktop.ini

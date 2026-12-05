@@ -1,0 +1,229 @@
+<ui:FluentWindow x:Class="FileCompare.UI.MainWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:services="clr-namespace:FileCompare.Core.Services;assembly=FileCompare.Core"
+                 Title="File Compare — Windows 11 Duplicate Finder"
+                 Icon="pack://application:,,,/Assets/app.ico"
+                 Width="1220" Height="780"
+                 MinWidth="960" MinHeight="600"
+                 WindowStartupLocation="CenterScreen"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="File Compare — High-Scale Duplicate Finder">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/Assets/fc-32.ico" Width="18" Height="18" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
+
+        <!-- Top Controls -->
+        <Border Grid.Row="1" Margin="16,8,16,8" Padding="14" CornerRadius="8" Background="#1F242D" BorderBrush="#2E3440" BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <ui:TextBox Grid.Column="0"
+                            PlaceholderText="Select directory to scan (supports up to 1,000,000+ files)..."
+                            Text="{Binding SelectedFolder, UpdateSourceTrigger=PropertyChanged}"
+                            Margin="0,0,8,0" />
+
+                <ui:Button Grid.Column="1"
+                           Content="Browse..."
+                           Command="{Binding BrowseFolderCommand}"
+                           Margin="0,0,12,0" />
+
+                <ComboBox Grid.Column="2"
+                          ItemsSource="{Binding AvailableModes}"
+                          SelectedItem="{Binding SelectedMode}"
+                          Margin="0,0,12,0"
+                          VerticalContentAlignment="Center" />
+
+                <CheckBox Grid.Column="3"
+                          Content="SQLite Cache"
+                          IsChecked="{Binding UseCache}"
+                          VerticalAlignment="Center"
+                          Margin="0,0,14,0" />
+
+                <StackPanel Grid.Column="4" Orientation="Horizontal">
+                    <ui:Button Content="Scan"
+                               Appearance="Primary"
+                               Command="{Binding StartScanCommand}"
+                               IsEnabled="{Binding IsScanning, Converter={StaticResource InvertBoolConverter}}"
+                               Visibility="{Binding IsScanning, Converter={StaticResource InvertBoolToVisConverter}}"
+                               MinWidth="100" />
+                    <ui:Button Content="Cancel"
+                               Appearance="Danger"
+                               Command="{Binding CancelScanCommand}"
+                               Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"
+                               MinWidth="100" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Stats & Progress Strip -->
+        <Border Grid.Row="2" Margin="16,0,16,8" Padding="12" CornerRadius="8" Background="#181C24" BorderBrush="#2E3440" BorderThickness="1">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <UniformGrid Grid.Row="0" Columns="5">
+                    <StackPanel>
+                        <TextBlock Text="Files Scanned" Foreground="#9AA4B2" FontSize="11" />
+                        <TextBlock Text="{Binding FilesScannedText}" FontSize="18" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Folders Scanned" Foreground="#9AA4B2" FontSize="11" />
+                        <TextBlock Text="{Binding FoldersScannedText}" FontSize="18" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Duplicate Groups" Foreground="#9AA4B2" FontSize="11" />
+                        <TextBlock Text="{Binding GroupsFoundText}" FontSize="18" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Reclaimable Space" Foreground="#9AA4B2" FontSize="11" />
+                        <TextBlock Text="{Binding PotentialSavingsText}" FontSize="18" FontWeight="SemiBold" Foreground="#6CC644" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Elapsed" Foreground="#9AA4B2" FontSize="11" />
+                        <TextBlock Text="{Binding ElapsedText}" FontSize="18" FontWeight="SemiBold" />
+                    </StackPanel>
+                </UniformGrid>
+
+                <StackPanel Grid.Row="1" Margin="0,8,0,0">
+                    <ProgressBar Height="4" IsIndeterminate="{Binding IsScanning}" Value="0" />
+                    <TextBlock Text="{Binding StatusText}" Foreground="#9AA4B2" FontSize="12" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main Results + Preview Split -->
+        <Grid Grid.Row="3" Margin="16,0,16,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Virtualized Duplicate Groups List -->
+            <ListBox Grid.Column="0"
+                     ItemsSource="{Binding DuplicateGroups}"
+                     Background="#151820"
+                     BorderBrush="#2E3440"
+                     BorderThickness="1"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     ScrollViewer.CanContentScroll="True"
+                     Margin="0,0,10,0">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="10" Margin="0,4" CornerRadius="6" Background="#1D222B" BorderBrush="#2E3440" BorderThickness="1">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Border DockPanel.Dock="Left" Padding="6,2" CornerRadius="4" Background="#2B4C7E" Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding MatchBadge}" FontSize="10" FontWeight="Bold" Foreground="White" />
+                                    </Border>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding WastedFormatted}" Foreground="#6CC644" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding HeaderTitle}" FontWeight="SemiBold" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding MatchReason}" Foreground="#9AA4B2" FontSize="11" Margin="0,0,0,6" />
+
+                                <ItemsControl ItemsSource="{Binding Items}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="6,4" Margin="0,2" CornerRadius="4" Background="#151820"
+                                                    MouseLeftButtonUp="FileItem_MouseLeftButtonUp">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="180" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="90" />
+                                                        <ColumnDefinition Width="125" />
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding FileName}" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding DirectoryPath}" Foreground="#9AA4B2" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding SizeFormatted}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <TextBlock Grid.Column="4" Text="{Binding ModifiedFormatted}" Foreground="#9AA4B2" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- Inspector & Image Preview -->
+            <Border Grid.Column="1" Padding="12" CornerRadius="8" Background="#181C24" BorderBrush="#2E3440" BorderThickness="1">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="File Inspector" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" />
+
+                        <Border Height="220" CornerRadius="6" Background="#101318" BorderBrush="#2E3440" BorderThickness="1" Margin="0,0,0,12">
+                            <Image Source="{Binding PreviewImage}" Stretch="Uniform" />
+                        </Border>
+
+                        <TextBlock Text="File Name" Foreground="#9AA4B2" FontSize="11" />
+                        <TextBlock Text="{Binding InspectedFile.FileName, FallbackValue='Select a file to inspect'}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,8" />
+
+                        <TextBlock Text="Full Path" Foreground="#9AA4B2" FontSize="11" />
+                        <TextBlock Text="{Binding InspectedFile.FullPath, FallbackValue='—'}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,8" />
+
+                        <TextBlock Text="Media Metadata" Foreground="#9AA4B2" FontSize="11" />
+                        <TextBlock Text="{Binding InspectedFile.MetadataSummary, FallbackValue='—'}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                        <TextBlock Text="BLAKE3 Hash" Foreground="#9AA4B2" FontSize="11" />
+                        <TextBlock Text="{Binding InspectedFile.HashPreview, FallbackValue='—'}" FontFamily="Consolas" FontSize="11" Margin="0,0,0,12" />
+
+                        <ui:Button Content="Open in Explorer"
+                                   Command="{Binding OpenContainingFolderCommand}"
+                                   CommandParameter="{Binding InspectedFile}"
+                                   HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- Bottom Action Bar -->
+        <Border Grid.Row="4" Margin="16,0,16,12" Padding="12" CornerRadius="8" Background="#1F242D" BorderBrush="#2E3440" BorderThickness="1">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <TextBlock Text="Auto-Select:" VerticalAlignment="Center" Foreground="#9AA4B2" Margin="0,0,10,0" />
+                    <ui:Button Content="Keep Oldest" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.OldestCreationDate}" Margin="0,0,8,0" />
+                    <ui:Button Content="Keep Newest" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.NewestModifiedDate}" Margin="0,0,8,0" />
+                    <ui:Button Content="Keep Shortest Path" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.ShortestPath}" />
+                </StackPanel>
+
+                <ui:Button DockPanel.Dock="Right"
+                           HorizontalAlignment="Right"
+                           Content="Move Selected to Recycle Bin"
+                           Appearance="Danger"
+                           Command="{Binding MoveSelectedToRecycleBinCommand}" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

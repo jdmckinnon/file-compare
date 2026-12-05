@@ -262,14 +262,27 @@
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="85" />
                                                             <ColumnDefinition Width="120" />
                                                         </Grid.ColumnDefinitions>
 
-                                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,8,0" />
 
-                                                        <ui:SymbolIcon Grid.Column="1"
+                                                        <Border Grid.Column="1"
+                                                                Padding="7,2"
+                                                                CornerRadius="10"
+                                                                Background="{Binding StatusBadgeColor}"
+                                                                VerticalAlignment="Center"
+                                                                Margin="0,0,10,0">
+                                                            <TextBlock Text="{Binding StatusBadgeText}"
+                                                                       FontSize="10"
+                                                                       FontWeight="Bold"
+                                                                       Foreground="White" />
+                                                        </Border>
+
+                                                        <ui:SymbolIcon Grid.Column="2"
                                                                        Symbol="Eye24"
                                                                        FontSize="24"
                                                                        Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"
@@ -278,7 +291,7 @@
                                                                        VerticalAlignment="Center"
                                                                        Margin="0,0,10,0" />
 
-                                                        <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                                                        <StackPanel Grid.Column="3" Margin="0,0,10,0">
                                                             <TextBlock Text="{Binding FileName}"
                                                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                                        FontWeight="SemiBold"
@@ -290,14 +303,14 @@
                                                                        Margin="0,2,0,0" />
                                                         </StackPanel>
 
-                                                        <TextBlock Grid.Column="3"
+                                                        <TextBlock Grid.Column="4"
                                                                    Text="{Binding SizeFormatted}"
                                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                                    HorizontalAlignment="Right"
                                                                    VerticalAlignment="Center"
                                                                    Margin="0,0,8,0" />
 
-                                                        <TextBlock Grid.Column="4"
+                                                        <TextBlock Grid.Column="5"
                                                                    Text="{Binding ModifiedFormatted}"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                    FontSize="11"

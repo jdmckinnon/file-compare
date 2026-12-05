@@ -24,10 +24,15 @@ public sealed partial class DuplicateFileItemViewModel : ObservableObject
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusBadgeText))]
+    [NotifyPropertyChangedFor(nameof(StatusBadgeColor))]
     private bool _isSelected;
 
     [ObservableProperty]
     private bool _isInspected;
+
+    public string StatusBadgeText => IsSelected ? "Will delete" : "Will keep";
+    public string StatusBadgeColor => IsSelected ? "#C93C37" : "#238636";
 
     public event Action? SelectionChanged;
 

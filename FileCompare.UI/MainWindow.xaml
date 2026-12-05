@@ -3,13 +3,14 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:services="clr-namespace:FileCompare.Core.Services;assembly=FileCompare.Core"
-                 Title="File Compare — Windows 11 Duplicate Finder"
+                 Title="File Compare v1.1.0 — Windows 11 Duplicate Finder"
                  Icon="pack://application:,,,/Assets/app.ico"
                  Width="1380" Height="820"
                  MinWidth="960" MinHeight="600"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
-                 WindowBackdropType="Mica">
+                 WindowBackdropType="Mica"
+                 KeyDown="Window_KeyDown">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
@@ -24,7 +25,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ui:TitleBar Grid.Row="0" Title="File Compare — High-Scale Duplicate Finder">
+        <ui:TitleBar Grid.Row="0" Title="File Compare v1.1.0 — High-Scale Duplicate Finder">
             <ui:TitleBar.Icon>
                 <ui:ImageIcon Source="pack://application:,,,/Assets/fc-32.ico" Width="18" Height="18" />
             </ui:TitleBar.Icon>
@@ -38,7 +39,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="210" />
+                    <ColumnDefinition Width="200" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -51,6 +52,7 @@
 
                 <ui:Button Grid.Column="1"
                            Content="Browse..."
+                           Icon="{ui:SymbolIcon FolderOpen24}"
                            Command="{Binding BrowseFolderCommand}"
                            Margin="0,0,12,0" />
 
@@ -68,22 +70,25 @@
 
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="0,0,10,0">
                     <ui:Button Content="Scan"
+                               Icon="{ui:SymbolIcon Search24}"
                                Appearance="Primary"
                                Command="{Binding StartScanCommand}"
                                IsEnabled="{Binding IsScanning, Converter={StaticResource InvertBoolConverter}}"
                                Visibility="{Binding IsScanning, Converter={StaticResource InvertBoolToVisConverter}}"
-                               MinWidth="96" />
+                               MinWidth="100" />
                     <ui:Button Content="Cancel"
+                               Icon="{ui:SymbolIcon Dismiss24}"
                                Appearance="Danger"
                                Command="{Binding CancelScanCommand}"
                                Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"
-                               MinWidth="96" />
+                               MinWidth="100" />
                 </StackPanel>
 
                 <ui:Button Grid.Column="5"
                            Content="{Binding ThemeToggleText}"
+                           Icon="{ui:SymbolIcon WeatherSunny24}"
                            Command="{Binding ToggleThemeCommand}"
-                           MinWidth="98" />
+                           MinWidth="92" />
             </Grid>
         </Border>
 
@@ -135,131 +140,163 @@
                 <ColumnDefinition Width="620" MinWidth="320" />
             </Grid.ColumnDefinitions>
 
-            <!-- Virtualized Duplicate Groups List -->
-            <ListBox Grid.Column="0"
-                     ItemsSource="{Binding DuplicateGroups}"
-                     Background="{DynamicResource LayerFillColorDefaultBrush}"
-                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                     BorderThickness="1"
-                     VirtualizingPanel.IsVirtualizing="True"
-                     VirtualizingPanel.VirtualizationMode="Recycling"
-                     ScrollViewer.CanContentScroll="True"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <ListBox.ItemContainerStyle>
-                    <Style TargetType="ListBoxItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="Margin" Value="4,2" />
-                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <Setter Property="Background" Value="Transparent" />
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="ItemBorder"
-                                            Background="{TemplateBinding Background}"
-                                            BorderBrush="Transparent"
-                                            BorderThickness="1.5"
-                                            CornerRadius="6">
-                                        <ContentPresenter />
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource ControlStrokeColorSecondaryBrush}" />
-                                        </Trigger>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
-                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
-                </ListBox.ItemContainerStyle>
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <Border Padding="10" CornerRadius="6"
-                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                            <StackPanel>
-                                <DockPanel Margin="0,0,0,6">
-                                    <Border DockPanel.Dock="Left" Padding="6,2" CornerRadius="4" Background="#2B4C7E" Margin="0,0,8,0">
-                                        <TextBlock Text="{Binding MatchBadge}" FontSize="10" FontWeight="Bold" Foreground="White" />
-                                    </Border>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding WastedFormatted}" Foreground="#2EA043" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding HeaderTitle}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                </DockPanel>
-                                <TextBlock Text="{Binding MatchReason}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" Margin="0,0,0,6" TextWrapping="Wrap" />
+            <!-- Left Column: Filter Bar + Virtualized Duplicate Groups List -->
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-                                <ItemsControl ItemsSource="{Binding Items}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Padding="8,6" Margin="0,2" CornerRadius="4"
-                                                    Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                                                    BorderThickness="1"
-                                                    ToolTip="{Binding FullPath}"
-                                                    Cursor="Hand"
-                                                    MouseLeftButtonUp="FileItem_MouseLeftButtonUp">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="85" />
-                                                        <ColumnDefinition Width="120" />
-                                                    </Grid.ColumnDefinitions>
+                <!-- Inline Search & Match-Type Filter Bar -->
+                <Grid Grid.Row="0" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="170" />
+                    </Grid.ColumnDefinitions>
 
-                                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                    <ui:TextBox Grid.Column="0"
+                                PlaceholderText="Filter by file name, extension, or folder path..."
+                                Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"
+                                Icon="{ui:SymbolIcon Filter24}"
+                                Margin="0,0,8,0" />
 
-                                                    <ui:SymbolIcon Grid.Column="1"
-                                                                   Symbol="Eye24"
-                                                                   FontSize="24"
-                                                                   Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"
-                                                                   Visibility="{Binding IsInspected, Converter={StaticResource BoolToVis}}"
-                                                                   ToolTip="Shown in File Inspector"
-                                                                   VerticalAlignment="Center"
-                                                                   Margin="0,0,10,0" />
+                    <ComboBox Grid.Column="1"
+                              ItemsSource="{Binding MatchFilterOptions}"
+                              SelectedItem="{Binding SelectedMatchFilter}"
+                              VerticalContentAlignment="Center" />
+                </Grid>
 
-                                                    <StackPanel Grid.Column="2" Margin="0,0,10,0">
-                                                        <TextBlock Text="{Binding FileName}"
+                <ListBox Grid.Row="1"
+                         ItemsSource="{Binding FilteredGroupsView}"
+                         Background="{DynamicResource LayerFillColorDefaultBrush}"
+                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                         BorderThickness="1"
+                         VirtualizingPanel.IsVirtualizing="True"
+                         VirtualizingPanel.VirtualizationMode="Recycling"
+                         ScrollViewer.CanContentScroll="True"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="4,2" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="ItemBorder"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="Transparent"
+                                                BorderThickness="1.5"
+                                                CornerRadius="6">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource ControlStrokeColorSecondaryBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Expander IsExpanded="True"
+                                      Padding="8"
+                                      Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                      BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                      BorderThickness="1">
+                                <Expander.Header>
+                                    <DockPanel LastChildFill="True">
+                                        <Border DockPanel.Dock="Left" Padding="8,3" CornerRadius="10"
+                                                Background="{Binding MatchBadgeColor}" Margin="0,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding MatchBadge}" FontSize="10" FontWeight="Bold" Foreground="White" />
+                                        </Border>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding WastedFormatted}" Foreground="#2EA043" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                        <TextBlock Text="{Binding HeaderTitle}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Expander.Header>
+
+                                <StackPanel Margin="0,6,0,0">
+                                    <TextBlock Text="{Binding MatchReason}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" Margin="0,0,0,6" TextWrapping="Wrap" />
+
+                                    <ItemsControl ItemsSource="{Binding Items}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Padding="8,6" Margin="0,2" CornerRadius="4"
+                                                        Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                                        BorderThickness="1"
+                                                        ToolTip="{Binding FullPath}"
+                                                        Cursor="Hand"
+                                                        MouseLeftButtonUp="FileItem_MouseLeftButtonUp">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="85" />
+                                                            <ColumnDefinition Width="120" />
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Top" Margin="0,2,8,0" />
+
+                                                        <ui:SymbolIcon Grid.Column="1"
+                                                                       Symbol="Eye24"
+                                                                       FontSize="24"
+                                                                       Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                                                       Visibility="{Binding IsInspected, Converter={StaticResource BoolToVis}}"
+                                                                       ToolTip="Shown in File Inspector"
+                                                                       VerticalAlignment="Center"
+                                                                       Margin="0,0,10,0" />
+
+                                                        <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                                                            <TextBlock Text="{Binding FileName}"
+                                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                                       FontWeight="SemiBold"
+                                                                       TextWrapping="Wrap" />
+                                                            <TextBlock Text="{Binding DirectoryPath}"
+                                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                       FontSize="11"
+                                                                       TextWrapping="Wrap"
+                                                                       Margin="0,2,0,0" />
+                                                        </StackPanel>
+
+                                                        <TextBlock Grid.Column="3"
+                                                                   Text="{Binding SizeFormatted}"
                                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                                                   FontWeight="SemiBold"
-                                                                   TextWrapping="Wrap" />
-                                                        <TextBlock Text="{Binding DirectoryPath}"
+                                                                   HorizontalAlignment="Right"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="0,0,8,0" />
+
+                                                        <TextBlock Grid.Column="4"
+                                                                   Text="{Binding ModifiedFormatted}"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                    FontSize="11"
-                                                                   TextWrapping="Wrap"
-                                                                   Margin="0,2,0,0" />
-                                                    </StackPanel>
-
-                                                    <TextBlock Grid.Column="3"
-                                                               Text="{Binding SizeFormatted}"
-                                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                                               HorizontalAlignment="Right"
-                                                               VerticalAlignment="Center"
-                                                               Margin="0,0,8,0" />
-
-                                                    <TextBlock Grid.Column="4"
-                                                               Text="{Binding ModifiedFormatted}"
-                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                               FontSize="11"
-                                                               HorizontalAlignment="Right"
-                                                               VerticalAlignment="Center" />
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+                                                                   HorizontalAlignment="Right"
+                                                                   VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Expander>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
 
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
 
-            <!-- Expanded Multi-Image File Inspector (Up to 3 Files) -->
+            <!-- Expanded Multi-Image File Inspector (Side-by-Side, Up to 3 Files) -->
             <Border Grid.Column="2" Padding="12" CornerRadius="8"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
@@ -272,6 +309,7 @@
                     <DockPanel Grid.Row="0" Margin="0,0,0,10">
                         <ui:Button DockPanel.Dock="Right"
                                    Content="Clear"
+                                   Icon="{ui:SymbolIcon DismissCircle20}"
                                    Command="{Binding ClearInspectorCommand}"
                                    Visibility="{Binding HasInspectedItems, Converter={StaticResource BoolToVis}}"
                                    Padding="8,4" FontSize="11" />
@@ -282,7 +320,7 @@
                     </DockPanel>
 
                     <TextBlock Grid.Row="1"
-                               Text="Click up to 3 files on the left to compare scaled previews and metadata here."
+                               Text="Click up to 3 files on the left to compare scaled previews side-by-side and inspect metadata differences."
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap"
                                VerticalAlignment="Center"
@@ -323,6 +361,9 @@
                                                     Background="{DynamicResource ControlFillColorDefaultBrush}"
                                                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                                                     Margin="0,0,0,8"
+                                                    Cursor="Hand"
+                                                    ToolTip="Click to enlarge and zoom"
+                                                    MouseLeftButtonUp="InspectedImage_MouseLeftButtonUp"
                                                     Visibility="{Binding HasPreviewImage, Converter={StaticResource BoolToVis}}">
                                                 <Image Source="{Binding PreviewImage}" Stretch="Uniform" />
                                             </Border>
@@ -330,7 +371,17 @@
                                             <TextBlock Text="Path" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="10" />
                                             <TextBlock Text="{Binding FullPath}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,6" />
 
-                                            <TextBlock Text="Size &amp; Metadata" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="10" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                                <TextBlock Text="Size &amp; Metadata" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="10" VerticalAlignment="Center" />
+                                                <Border Margin="6,0,0,0" Padding="5,1" CornerRadius="8" Background="#D29922"
+                                                        Visibility="{Binding HasMetadataDifference, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="Differs" FontSize="9" FontWeight="Bold" Foreground="Black" />
+                                                </Border>
+                                                <Border Margin="6,0,0,0" Padding="5,1" CornerRadius="8" Background="#D29922"
+                                                        Visibility="{Binding HasSizeDifference, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="Size Differs" FontSize="9" FontWeight="Bold" Foreground="Black" />
+                                                </Border>
+                                            </StackPanel>
                                             <TextBlock Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,6">
                                                 <Run Text="{Binding SizeFormatted, Mode=OneWay}" />
                                                 <Run Text=" • " />
@@ -341,6 +392,7 @@
                                             <TextBlock Text="{Binding HashPreview}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontFamily="Consolas" FontSize="11" Margin="0,0,0,8" />
 
                                             <ui:Button Content="Open in Explorer"
+                                                       Icon="{ui:SymbolIcon FolderOpen20}"
                                                        Command="{Binding DataContext.OpenContainingFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                        CommandParameter="{Binding Item}"
                                                        HorizontalAlignment="Stretch"
@@ -362,17 +414,61 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                     <TextBlock Text="Auto-Select:" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,10,0" />
-                    <ui:Button Content="Keep Oldest" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.OldestCreationDate}" Margin="0,0,8,0" />
-                    <ui:Button Content="Keep Newest" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.NewestModifiedDate}" Margin="0,0,8,0" />
-                    <ui:Button Content="Keep Shortest Path" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.ShortestPath}" />
+                    <ui:Button Content="Keep Oldest" Icon="{ui:SymbolIcon History24}" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.OldestCreationDate}" Margin="0,0,8,0" />
+                    <ui:Button Content="Keep Newest" Icon="{ui:SymbolIcon Clock24}" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.NewestModifiedDate}" Margin="0,0,8,0" />
+                    <ui:Button Content="Keep Shortest Path" Icon="{ui:SymbolIcon TextAlignLeft24}" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="{x:Static services:KeepRule.ShortestPath}" />
                 </StackPanel>
 
                 <ui:Button DockPanel.Dock="Right"
                            HorizontalAlignment="Right"
                            Content="Move Selected to Recycle Bin"
+                           Icon="{ui:SymbolIcon Delete24}"
                            Appearance="Danger"
                            Command="{Binding MoveSelectedToRecycleBinCommand}" />
             </DockPanel>
         </Border>
+
+        <!-- Lightbox Overlay (Click-to-Enlarge & Zoom) -->
+        <Grid Grid.RowSpan="5"
+              Background="#CC000000"
+              Visibility="{Binding IsLightboxOpen, Converter={StaticResource BoolToVis}}">
+            <Border Margin="40" Padding="16" CornerRadius="10"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                        <ui:Button DockPanel.Dock="Right"
+                                   Content="Close (Esc)"
+                                   Icon="{ui:SymbolIcon Dismiss24}"
+                                   Command="{Binding CloseLightboxCommand}"
+                                   Margin="12,0,0,0" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Zoom:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Slider Width="140" Minimum="0.5" Maximum="4.0" Value="{Binding LightboxZoom}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding LightboxZoom, StringFormat={}{0:0.0}x}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" Margin="8,0,0,0" Width="36" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding LightboxTitle}"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   FontSize="14" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                  Background="{DynamicResource LayerFillColorDefaultBrush}">
+                        <Image Source="{Binding LightboxImage}" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Image.LayoutTransform>
+                                <ScaleTransform ScaleX="{Binding LightboxZoom}" ScaleY="{Binding LightboxZoom}" />
+                            </Image.LayoutTransform>
+                        </Image>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </ui:FluentWindow>

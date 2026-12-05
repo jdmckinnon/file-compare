@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Data;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -71,11 +73,18 @@ public sealed class DuplicateGroupViewModel
         DuplicateMatchType.MediaMetadataMatch => "MEDIA METADATA",
         _ => "MATCH"
     };
+    public string MatchBadgeColor => Model.MatchType switch
+    {
+        DuplicateMatchType.ExactContentAndName => "#238636",
+        DuplicateMatchType.ExactContentDifferentName => "#1F6FEB",
+        DuplicateMatchType.MediaMetadataMatch => "#8957E5",
+        _ => "#2B4C7E"
+    };
     public string MatchReason => Model.MatchReason;
     public string WastedFormatted => $"Reclaimable: {DuplicateFileItemViewModel.FormatBytes(Model.WastedBytes)}";
 }
 
-public sealed class InspectedItemViewModel
+public sealed partial class InspectedItemViewModel : ObservableObject
 {
     public DuplicateFileItemViewModel Item { get; }
     public BitmapImage? PreviewImage { get; }
@@ -85,6 +94,12 @@ public sealed class InspectedItemViewModel
         Item = item;
         PreviewImage = previewImage;
     }
+
+    [ObservableProperty]
+    private bool _hasMetadataDifference;
+
+    [ObservableProperty]
+    private bool _hasSizeDifference;
 
     public string FileName => Item.FileName;
     public string FullPath => Item.FullPath;
@@ -100,7 +115,22 @@ public sealed partial class MainViewModel : ObservableObject
     private CancellationTokenSource? _cts;
 
     public ObservableCollection<DuplicateGroupViewModel> DuplicateGroups { get; } = [];
+    public ICollectionView FilteredGroupsView { get; }
     public ObservableCollection<InspectedItemViewModel> InspectedItems { get; } = [];
+
+    public IReadOnlyList<string> MatchFilterOptions { get; } =
+    [
+        "All Matches",
+        "Exact + Name",
+        "Exact (Renamed)",
+        "Media Metadata"
+    ];
+
+    public MainViewModel()
+    {
+        FilteredGroupsView = CollectionViewSource.GetDefaultView(DuplicateGroups);
+        FilteredGroupsView.Filter = FilterGroup;
+    }
 
     public bool HasInspectedItems => InspectedItems.Count > 0;
     public int InspectedColumns => Math.Max(1, InspectedItems.Count);
@@ -124,9 +154,35 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ThemeToggleText))]
+    [NotifyPropertyChangedFor(nameof(ThemeToggleIcon))]
     private bool _isDarkTheme = true;
 
-    public string ThemeToggleText => IsDarkTheme ? "Light Mode" : "Dark Mode";
+    public string ThemeToggleText => IsDarkTheme ? "Light" : "Dark";
+    public Wpf.Ui.Controls.SymbolRegular ThemeToggleIcon => IsDarkTheme
+        ? Wpf.Ui.Controls.SymbolRegular.WeatherSunny24
+        : Wpf.Ui.Controls.SymbolRegular.WeatherMoon24;
+
+    [ObservableProperty]
+    private string _filterText = string.Empty;
+
+    partial void OnFilterTextChanged(string value) => FilteredGroupsView.Refresh();
+
+    [ObservableProperty]
+    private string _selectedMatchFilter = "All Matches";
+
+    partial void OnSelectedMatchFilterChanged(string value) => FilteredGroupsView.Refresh();
+
+    [ObservableProperty]
+    private bool _isLightboxOpen;
+
+    [ObservableProperty]
+    private BitmapImage? _lightboxImage;
+
+    [ObservableProperty]
+    private string _lightboxTitle = string.Empty;
+
+    [ObservableProperty]
+    private double _lightboxZoom = 1.0;
 
     [RelayCommand]
     private void ToggleTheme()
@@ -353,6 +409,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         item.IsInspected = true;
         InspectedItems.Add(new InspectedItemViewModel(item, LoadPreview(item)));
+        RefreshInspectorDiffs();
         OnPropertyChanged(nameof(HasInspectedItems));
         OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
@@ -368,6 +425,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         slot.Item.IsInspected = false;
         InspectedItems.Remove(slot);
+        RefreshInspectorDiffs();
         OnPropertyChanged(nameof(HasInspectedItems));
         OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
@@ -386,7 +444,85 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(InspectorHeaderText));
     }
 
-    private static BitmapImage? LoadPreview(DuplicateFileItemViewModel? item)
+    [RelayCommand]
+    private void OpenLightbox(InspectedItemViewModel? slot)
+    {
+        if (slot is null || !File.Exists(slot.FullPath))
+        {
+            return;
+        }
+
+        var fullImg = LoadPreview(slot.Item, decodeWidth: 1600);
+        if (fullImg is null)
+        {
+            return;
+        }
+
+        LightboxImage = fullImg;
+        LightboxTitle = $"{slot.FileName} — {slot.SizeFormatted} • {slot.MetadataSummary}";
+        LightboxZoom = 1.0;
+        IsLightboxOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseLightbox()
+    {
+        IsLightboxOpen = false;
+        LightboxImage = null;
+    }
+
+    private void RefreshInspectorDiffs()
+    {
+        if (InspectedItems.Count <= 1)
+        {
+            foreach (var slot in InspectedItems)
+            {
+                slot.HasMetadataDifference = false;
+                slot.HasSizeDifference = false;
+            }
+            return;
+        }
+
+        bool metaDiffers = InspectedItems.Select(s => s.MetadataSummary).Distinct(StringComparer.Ordinal).Count() > 1;
+        bool sizeDiffers = InspectedItems.Select(s => s.Item.Model.SizeBytes).Distinct().Count() > 1;
+
+        foreach (var slot in InspectedItems)
+        {
+            slot.HasMetadataDifference = metaDiffers;
+            slot.HasSizeDifference = sizeDiffers;
+        }
+    }
+
+    private bool FilterGroup(object obj)
+    {
+        if (obj is not DuplicateGroupViewModel group)
+        {
+            return false;
+        }
+
+        bool matchFilterOk = SelectedMatchFilter switch
+        {
+            "Exact + Name" => group.Model.MatchType == DuplicateMatchType.ExactContentAndName,
+            "Exact (Renamed)" => group.Model.MatchType == DuplicateMatchType.ExactContentDifferentName,
+            "Media Metadata" => group.Model.MatchType == DuplicateMatchType.MediaMetadataMatch,
+            _ => true
+        };
+        if (!matchFilterOk)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(FilterText))
+        {
+            return true;
+        }
+
+        return group.Items.Any(i =>
+            i.FileName.Contains(FilterText, StringComparison.OrdinalIgnoreCase) ||
+            i.DirectoryPath.Contains(FilterText, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static BitmapImage? LoadPreview(DuplicateFileItemViewModel? item, int decodeWidth = 400)
     {
         if (item is null || !File.Exists(item.FullPath))
         {
@@ -403,7 +539,7 @@ public sealed partial class MainViewModel : ObservableObject
             var bmp = new BitmapImage();
             bmp.BeginInit();
             bmp.UriSource = new Uri(item.FullPath);
-            bmp.DecodePixelWidth = 400;
+            bmp.DecodePixelWidth = decodeWidth;
             bmp.CacheOption = BitmapCacheOption.OnLoad;
             bmp.EndInit();
             bmp.Freeze();

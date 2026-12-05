@@ -34,6 +34,22 @@ public partial class MainWindow : FluentWindow
         }
     }
 
+    private void InspectedImage_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: InspectedItemViewModel slot })
+        {
+            _viewModel.OpenLightboxCommand.Execute(slot);
+        }
+    }
+
+    private void Window_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _viewModel.IsLightboxOpen)
+        {
+            _viewModel.CloseLightboxCommand.Execute(null);
+        }
+    }
+
     private static T? FindAncestor<T>(DependencyObject current) where T : DependencyObject
     {
         while (current is not null)

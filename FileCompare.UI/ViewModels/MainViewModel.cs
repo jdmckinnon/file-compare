@@ -780,16 +780,16 @@ public sealed partial class MainViewModel : ObservableObject
         IOrderedEnumerable<DuplicateGroupViewModel> ordered = SelectedSortOption switch
         {
             "File Name (A-Z)" => DuplicateGroups.OrderBy(
-                g => g.Items.Min(i => i.FileName, StringComparer.OrdinalIgnoreCase) ?? string.Empty,
+                g => g.Items.Select(i => i.FileName).Min(StringComparer.OrdinalIgnoreCase) ?? string.Empty,
                 StringComparer.OrdinalIgnoreCase),
             "File Name (Z-A)" => DuplicateGroups.OrderByDescending(
-                g => g.Items.Min(i => i.FileName, StringComparer.OrdinalIgnoreCase) ?? string.Empty,
+                g => g.Items.Select(i => i.FileName).Min(StringComparer.OrdinalIgnoreCase) ?? string.Empty,
                 StringComparer.OrdinalIgnoreCase),
             "Path (A-Z)" => DuplicateGroups.OrderBy(
-                g => g.Items.Min(i => i.FullPath, StringComparer.OrdinalIgnoreCase) ?? string.Empty,
+                g => g.Items.Select(i => i.FullPath).Min(StringComparer.OrdinalIgnoreCase) ?? string.Empty,
                 StringComparer.OrdinalIgnoreCase),
             "Path (Z-A)" => DuplicateGroups.OrderByDescending(
-                g => g.Items.Min(i => i.FullPath, StringComparer.OrdinalIgnoreCase) ?? string.Empty,
+                g => g.Items.Select(i => i.FullPath).Min(StringComparer.OrdinalIgnoreCase) ?? string.Empty,
                 StringComparer.OrdinalIgnoreCase),
             _ => DuplicateGroups
                 .OrderByDescending(g => g.Model.WastedBytes)

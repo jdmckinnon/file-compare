@@ -53,7 +53,7 @@ public sealed partial class DuplicateFileItemViewModel : ObservableObject
     }
 }
 
-public sealed class DuplicateGroupViewModel
+public sealed partial class DuplicateGroupViewModel : ObservableObject
 {
     public DuplicateGroup Model { get; }
     public ObservableCollection<DuplicateFileItemViewModel> Items { get; }
@@ -64,6 +64,13 @@ public sealed class DuplicateGroupViewModel
         Items = new ObservableCollection<DuplicateFileItemViewModel>(
             model.Items.Select(i => new DuplicateFileItemViewModel(i)));
     }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InspectGroupButtonText))]
+    private bool _isGroupInspected;
+
+    public string InspectGroupButtonText => IsGroupInspected ? "Remove from Inspector" : "Inspect Group";
+    public bool IsMediaMetadataMatch => Model.MatchType == DuplicateMatchType.MediaMetadataMatch;
 
     public string HeaderTitle => $"Group #{Model.GroupId} — {Items.Count} files ({DuplicateFileItemViewModel.FormatBytes(Model.FileSizeBytes)} each)";
     public string MatchBadge => Model.MatchType switch
@@ -410,6 +417,41 @@ public sealed partial class MainViewModel : ObservableObject
         item.IsInspected = true;
         InspectedItems.Add(new InspectedItemViewModel(item, LoadPreview(item)));
         RefreshInspectorDiffs();
+        RefreshGroupInspectedStates();
+        OnPropertyChanged(nameof(HasInspectedItems));
+        OnPropertyChanged(nameof(InspectedColumns));
+        OnPropertyChanged(nameof(InspectorHeaderText));
+    }
+
+    [RelayCommand]
+    private void ToggleInspectGroup(DuplicateGroupViewModel? group)
+    {
+        if (group is null || group.Items.Count == 0)
+        {
+            return;
+        }
+
+        if (group.IsGroupInspected)
+        {
+            var groupItemSet = new HashSet<DuplicateFileItemViewModel>(group.Items);
+            foreach (var slot in InspectedItems.Where(s => groupItemSet.Contains(s.Item)).ToList())
+            {
+                slot.Item.IsInspected = false;
+                InspectedItems.Remove(slot);
+            }
+        }
+        else
+        {
+            ClearInspector();
+            foreach (var item in group.Items.Take(MaxInspectedItems))
+            {
+                item.IsInspected = true;
+                InspectedItems.Add(new InspectedItemViewModel(item, LoadPreview(item)));
+            }
+        }
+
+        RefreshInspectorDiffs();
+        RefreshGroupInspectedStates();
         OnPropertyChanged(nameof(HasInspectedItems));
         OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
@@ -426,6 +468,7 @@ public sealed partial class MainViewModel : ObservableObject
         slot.Item.IsInspected = false;
         InspectedItems.Remove(slot);
         RefreshInspectorDiffs();
+        RefreshGroupInspectedStates();
         OnPropertyChanged(nameof(HasInspectedItems));
         OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
@@ -439,9 +482,19 @@ public sealed partial class MainViewModel : ObservableObject
             slot.Item.IsInspected = false;
         }
         InspectedItems.Clear();
+        RefreshGroupInspectedStates();
         OnPropertyChanged(nameof(HasInspectedItems));
         OnPropertyChanged(nameof(InspectedColumns));
         OnPropertyChanged(nameof(InspectorHeaderText));
+    }
+
+    private void RefreshGroupInspectedStates()
+    {
+        foreach (var group in DuplicateGroups)
+        {
+            group.IsGroupInspected = group.Items.Count > 0 &&
+                group.Items.Take(MaxInspectedItems).All(i => i.IsInspected);
+        }
     }
 
     [RelayCommand]

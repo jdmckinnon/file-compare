@@ -219,6 +219,15 @@
                                                 Background="{Binding MatchBadgeColor}" Margin="0,0,8,0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding MatchBadge}" FontSize="10" FontWeight="Bold" Foreground="White" />
                                         </Border>
+                                        <ui:Button DockPanel.Dock="Right"
+                                                   Content="{Binding InspectGroupButtonText}"
+                                                   Icon="{ui:SymbolIcon Eye24}"
+                                                   Command="{Binding DataContext.ToggleInspectGroupCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   CommandParameter="{Binding}"
+                                                   Padding="8,3"
+                                                   FontSize="11"
+                                                   Margin="8,0,0,0"
+                                                   VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding WastedFormatted}" Foreground="#2EA043" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
                                         <TextBlock Text="{Binding HeaderTitle}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
                                     </DockPanel>
@@ -226,6 +235,18 @@
 
                                 <StackPanel Margin="0,6,0,0">
                                     <TextBlock Text="{Binding MatchReason}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" Margin="0,0,0,6" TextWrapping="Wrap" />
+
+                                    <Border Padding="8,6" Margin="0,0,0,6" CornerRadius="4"
+                                            Background="#33D29922" BorderBrush="#D29922" BorderThickness="1"
+                                            Visibility="{Binding IsMediaMetadataMatch, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="Warning24" FontSize="16" Foreground="#D29922" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock Text="Warning: Media metadata may match for non-duplicate images (e.g., burst shots or re-exports). Verify visually before deleting."
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
 
                                     <ItemsControl ItemsSource="{Binding Items}">
                                         <ItemsControl.ItemTemplate>

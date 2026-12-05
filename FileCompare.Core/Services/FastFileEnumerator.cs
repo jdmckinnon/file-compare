@@ -18,7 +18,8 @@ public sealed class FastFileEnumerator
     public EnumerationResult Enumerate(
         ScanOptions options,
         Action<long, long, string>? onProgress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ScanPauseController? pauseController = null)
     {
         var directories = new List<string>(8192);
         var files = new List<FileEntry>(65536);
@@ -46,6 +47,7 @@ public sealed class FastFileEnumerator
 
         while (pendingDirs.Count > 0)
         {
+            pauseController?.WaitIfPaused(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var currentDir = pendingDirs.Pop();
 

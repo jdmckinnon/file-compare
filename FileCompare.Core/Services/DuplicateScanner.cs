@@ -24,7 +24,8 @@ public sealed class DuplicateScanner
     public async Task<ScanResult> ScanAsync(
         ScanOptions options,
         IProgress<ScanProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        ScanPauseController? pauseController = null)
     {
         var sw = Stopwatch.StartNew();
         int parallelism = options.MaxDegreeOfParallelism ?? FileHasher.SuggestParallelism(options.RootPaths);
@@ -35,7 +36,8 @@ public sealed class DuplicateScanner
             options,
             (filesCount, foldersCount, currentDir) =>
                 Report(progress, ScanStage.Enumerating, filesCount, foldersCount, 0, 0, 0, currentDir, sw.Elapsed),
-            cancellationToken), cancellationToken);
+            cancellationToken,
+            pauseController), cancellationToken);
 
         var directories = enumResult.Directories;
         var allFiles = enumResult.Files;
@@ -62,6 +64,7 @@ public sealed class DuplicateScanner
                 new ParallelOptions { MaxDegreeOfParallelism = parallelism, CancellationToken = cancellationToken },
                 (entry, ct) =>
                 {
+                    pauseController?.WaitIfPaused(ct);
                     var fullPath = entry.GetFullPath(directories);
                     if (cache is not null)
                     {
@@ -116,6 +119,7 @@ public sealed class DuplicateScanner
                 new ParallelOptions { MaxDegreeOfParallelism = parallelism, CancellationToken = cancellationToken },
                 (entry, ct) =>
                 {
+                    pauseController?.WaitIfPaused(ct);
                     if (!string.IsNullOrEmpty(entry.FullHashHex))
                     {
                         goto Done;
@@ -186,6 +190,7 @@ public sealed class DuplicateScanner
                 new ParallelOptions { MaxDegreeOfParallelism = parallelism, CancellationToken = cancellationToken },
                 (entry, ct) =>
                 {
+                    pauseController?.WaitIfPaused(ct);
                     if (MediaMetadataExtractor.ClassifyExtension(entry.FileName) != MediaKind.Other)
                     {
                         entry.Metadata = MediaMetadataExtractor.TryExtract(entry.GetFullPath(directories));

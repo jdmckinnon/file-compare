@@ -163,6 +163,7 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private const int MaxInspectedItems = 3;
     private CancellationTokenSource? _cts;
+    private ScanPauseController? _pauseController;
     private DuplicateGroupViewModel? _activeInspectedGroup;
 
     public ObservableCollection<DuplicateGroupViewModel> DuplicateGroups { get; } = [];
@@ -291,6 +292,12 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isScanning;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PauseResumeText))]
+    private bool _isPaused;
+
+    public string PauseResumeText => IsPaused ? "Resume" : "Pause";
+
+    [ObservableProperty]
     private string _statusText = "Select a folder to scan for duplicate files.";
 
     [ObservableProperty]
@@ -338,6 +345,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         _cts = new CancellationTokenSource();
+        _pauseController = new ScanPauseController();
+        IsPaused = false;
         IsScanning = true;
         DuplicateGroups.Clear();
         ClearInspector();
@@ -357,13 +366,16 @@ public sealed partial class MainViewModel : ObservableObject
             GroupsFoundText = $"{p.DuplicateGroupsFound:N0}";
             PotentialSavingsText = DuplicateFileItemViewModel.FormatBytes(p.PotentialSavingsBytes);
             ElapsedText = p.Elapsed.ToString(@"mm\:ss");
-            StatusText = $"[{p.Stage}] {p.CurrentStatus}";
+            if (!IsPaused)
+            {
+                StatusText = $"[{p.Stage}] {p.CurrentStatus}";
+            }
         });
 
         try
         {
             var scanner = new DuplicateScanner();
-            var result = await scanner.ScanAsync(options, progress, _cts.Token);
+            var result = await scanner.ScanAsync(options, progress, _cts.Token, _pauseController);
 
             foreach (var group in result.Groups)
             {
@@ -391,14 +403,40 @@ public sealed partial class MainViewModel : ObservableObject
         finally
         {
             IsScanning = false;
+            IsPaused = false;
+            _pauseController?.Dispose();
+            _pauseController = null;
             _cts?.Dispose();
             _cts = null;
         }
     }
 
     [RelayCommand]
+    private void TogglePause()
+    {
+        if (!IsScanning || _pauseController is null)
+        {
+            return;
+        }
+
+        if (IsPaused)
+        {
+            IsPaused = false;
+            _pauseController.Resume();
+            StatusText = "Resuming scan...";
+        }
+        else
+        {
+            IsPaused = true;
+            _pauseController.Pause();
+            StatusText = "Scan paused. Click Resume to continue.";
+        }
+    }
+
+    [RelayCommand]
     private void CancelScan()
     {
+        _pauseController?.Resume();
         _cts?.Cancel();
         StatusText = "Cancelling...";
     }

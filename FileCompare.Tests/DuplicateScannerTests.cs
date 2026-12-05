@@ -258,4 +258,28 @@ public sealed class DuplicateScannerTests : IDisposable
         Assert.True(older.IsSelected);  // marked for removal
         Assert.False(newer.IsSelected); // kept
     }
+
+    [Fact]
+    public async Task ScanAsync_PauseAndResume_CompletesCleanly()
+    {
+        var scanDir = Path.Combine(_tempRoot, "pause_resume");
+        Directory.CreateDirectory(scanDir);
+        await File.WriteAllTextAsync(Path.Combine(scanDir, "a.txt"), "pause-test");
+        await File.WriteAllTextAsync(Path.Combine(scanDir, "b.txt"), "pause-test");
+
+        using var pause = new ScanPauseController();
+        pause.Pause();
+
+        var scanner = new DuplicateScanner(_cachePath);
+        var scanTask = scanner.ScanAsync(
+            new ScanOptions { RootPaths = [scanDir], Mode = ComparisonMode.ExactContent, UseCache = false },
+            pauseController: pause);
+
+        await Task.Delay(100);
+        Assert.False(scanTask.IsCompleted);
+
+        pause.Resume();
+        var result = await scanTask;
+        Assert.Single(result.Groups);
+    }
 }

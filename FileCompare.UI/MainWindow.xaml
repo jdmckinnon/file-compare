@@ -80,12 +80,18 @@
                                IsEnabled="{Binding IsScanning, Converter={StaticResource InvertBoolConverter}}"
                                Visibility="{Binding IsScanning, Converter={StaticResource InvertBoolToVisConverter}}"
                                MinWidth="96" />
+                    <ui:Button Content="{Binding PauseResumeText}"
+                               Icon="{ui:SymbolIcon Pause24}"
+                               Command="{Binding TogglePauseCommand}"
+                               Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"
+                               Margin="0,0,6,0"
+                               MinWidth="88" />
                     <ui:Button Content="Cancel"
                                Icon="{ui:SymbolIcon Dismiss24}"
                                Appearance="Danger"
                                Command="{Binding CancelScanCommand}"
                                Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"
-                               MinWidth="96" />
+                               MinWidth="88" />
                 </StackPanel>
 
                 <ui:Button Grid.Column="5"

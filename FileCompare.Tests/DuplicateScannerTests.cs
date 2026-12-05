@@ -180,4 +180,82 @@ public sealed class DuplicateScannerTests : IDisposable
         Assert.True(items[0].IsSelected);
         Assert.False(items[1].IsSelected);
     }
+
+    [Fact]
+    public void ApplyKeepRule_ShortestPath_SameFolder_KeepsShortestFileName()
+    {
+        var items = new List<DuplicateFileItem>
+        {
+            new()
+            {
+                FullPath = @"C:\Photos\IMG_1234_copy_long_name.jpg",
+                FileName = "IMG_1234_copy_long_name.jpg",
+                DirectoryPath = @"C:\Photos",
+                SizeBytes = 1000,
+                CreationTimeUtc = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                LastWriteTimeUtc = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            },
+            new()
+            {
+                FullPath = @"C:\Photos\IMG.jpg",
+                FileName = "IMG.jpg",
+                DirectoryPath = @"C:\Photos",
+                SizeBytes = 1000,
+                CreationTimeUtc = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                LastWriteTimeUtc = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            }
+        };
+
+        var group = new DuplicateGroup
+        {
+            GroupId = 1,
+            MatchType = DuplicateMatchType.ExactContentDifferentName,
+            MatchReason = "Test",
+            Items = items
+        };
+
+        FileActionService.ApplyKeepRule([group], KeepRule.ShortestPath);
+
+        Assert.True(items[0].IsSelected);
+        Assert.False(items[1].IsSelected);
+    }
+
+    [Fact]
+    public void ApplyKeepRule_OldestAndNewest_SelectOppositeFiles()
+    {
+        var older = new DuplicateFileItem
+        {
+            FullPath = @"C:\Photos\older.jpg",
+            FileName = "older.jpg",
+            DirectoryPath = @"C:\Photos",
+            SizeBytes = 1000,
+            CreationTimeUtc = new DateTime(2022, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            LastWriteTimeUtc = new DateTime(2022, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        };
+        var newer = new DuplicateFileItem
+        {
+            FullPath = @"C:\Photos\newer.jpg",
+            FileName = "newer.jpg",
+            DirectoryPath = @"C:\Photos",
+            SizeBytes = 1000,
+            CreationTimeUtc = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            LastWriteTimeUtc = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        };
+
+        var group = new DuplicateGroup
+        {
+            GroupId = 1,
+            MatchType = DuplicateMatchType.ExactContentDifferentName,
+            MatchReason = "Test",
+            Items = [older, newer]
+        };
+
+        FileActionService.ApplyKeepRule([group], KeepRule.OldestCreationDate);
+        Assert.False(older.IsSelected); // kept
+        Assert.True(newer.IsSelected);  // marked for removal
+
+        FileActionService.ApplyKeepRule([group], KeepRule.NewestModifiedDate);
+        Assert.True(older.IsSelected);  // marked for removal
+        Assert.False(newer.IsSelected); // kept
+    }
 }

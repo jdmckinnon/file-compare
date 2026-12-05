@@ -29,7 +29,13 @@ public sealed partial class DuplicateFileItemViewModel : ObservableObject
     [ObservableProperty]
     private bool _isInspected;
 
-    partial void OnIsSelectedChanged(bool value) => Model.IsSelected = value;
+    public event Action? SelectionChanged;
+
+    partial void OnIsSelectedChanged(bool value)
+    {
+        Model.IsSelected = value;
+        SelectionChanged?.Invoke();
+    }
 
     public string FileName => Model.FileName;
     public string DirectoryPath => Model.DirectoryPath;
@@ -58,11 +64,19 @@ public sealed partial class DuplicateGroupViewModel : ObservableObject
     public DuplicateGroup Model { get; }
     public ObservableCollection<DuplicateFileItemViewModel> Items { get; }
 
-    public DuplicateGroupViewModel(DuplicateGroup model)
+    public DuplicateGroupViewModel(DuplicateGroup model, Action? onItemSelectionChanged = null)
     {
         Model = model;
         Items = new ObservableCollection<DuplicateFileItemViewModel>(
-            model.Items.Select(i => new DuplicateFileItemViewModel(i)));
+            model.Items.Select(i =>
+            {
+                var vm = new DuplicateFileItemViewModel(i);
+                if (onItemSelectionChanged is not null)
+                {
+                    vm.SelectionChanged += onItemSelectionChanged;
+                }
+                return vm;
+            }));
     }
 
     [ObservableProperty]
@@ -120,10 +134,19 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private const int MaxInspectedItems = 3;
     private CancellationTokenSource? _cts;
+    private DuplicateGroupViewModel? _activeInspectedGroup;
 
     public ObservableCollection<DuplicateGroupViewModel> DuplicateGroups { get; } = [];
     public ICollectionView FilteredGroupsView { get; }
     public ObservableCollection<InspectedItemViewModel> InspectedItems { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ClearSelectedButtonText))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedFiles))]
+    private int _selectedFileCount;
+
+    public bool HasSelectedFiles => SelectedFileCount > 0;
+    public string ClearSelectedButtonText => $"Clear Selected ({SelectedFileCount})";
 
     public IReadOnlyList<string> MatchFilterOptions { get; } =
     [
@@ -282,8 +305,9 @@ public sealed partial class MainViewModel : ObservableObject
 
             foreach (var group in result.Groups)
             {
-                DuplicateGroups.Add(new DuplicateGroupViewModel(group));
+                DuplicateGroups.Add(new DuplicateGroupViewModel(group, UpdateSelectedCount));
             }
+            UpdateSelectedCount();
 
             FilesScannedText = $"{result.TotalFilesScanned:N0}";
             FoldersScannedText = $"{result.TotalFoldersScanned:N0}";
@@ -328,6 +352,25 @@ public sealed partial class MainViewModel : ObservableObject
                 itemVm.IsSelected = itemVm.Model.IsSelected;
             }
         }
+        UpdateSelectedCount();
+    }
+
+    [RelayCommand]
+    private void ClearSelected()
+    {
+        foreach (var groupVm in DuplicateGroups)
+        {
+            foreach (var itemVm in groupVm.Items)
+            {
+                itemVm.IsSelected = false;
+            }
+        }
+        UpdateSelectedCount();
+    }
+
+    private void UpdateSelectedCount()
+    {
+        SelectedFileCount = DuplicateGroups.Sum(g => g.Items.Count(i => i.IsSelected));
     }
 
     [RelayCommand]
@@ -381,6 +424,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         StatusText = $"Moved {deleted:N0} file(s) to Recycle Bin ({DuplicateFileItemViewModel.FormatBytes(reclaimed)} reclaimed, {failed} failed).";
+        UpdateSelectedCount();
     }
 
     [RelayCommand]
@@ -440,15 +484,59 @@ public sealed partial class MainViewModel : ObservableObject
                 slot.Item.IsInspected = false;
                 InspectedItems.Remove(slot);
             }
+            if (ReferenceEquals(_activeInspectedGroup, group))
+            {
+                _activeInspectedGroup = null;
+            }
         }
         else
         {
             ClearInspector();
+            _activeInspectedGroup = group;
             foreach (var item in group.Items.Take(MaxInspectedItems))
             {
                 item.IsInspected = true;
                 InspectedItems.Add(new InspectedItemViewModel(item, LoadPreview(item)));
             }
+        }
+
+        RefreshInspectorDiffs();
+        RefreshGroupInspectedStates();
+        OnPropertyChanged(nameof(HasInspectedItems));
+        OnPropertyChanged(nameof(InspectedColumns));
+        OnPropertyChanged(nameof(InspectorHeaderText));
+    }
+
+    [RelayCommand]
+    private void InspectNextGroup()
+    {
+        var visibleGroups = FilteredGroupsView.Cast<DuplicateGroupViewModel>().ToList();
+        if (visibleGroups.Count == 0)
+        {
+            return;
+        }
+
+        var current = _activeInspectedGroup;
+        if (current is null && InspectedItems.Count > 0)
+        {
+            var firstItem = InspectedItems[0].Item;
+            current = visibleGroups.FirstOrDefault(g => g.Items.Contains(firstItem));
+        }
+
+        int currentIndex = current is not null ? visibleGroups.IndexOf(current) : -1;
+        int nextIndex = currentIndex + 1;
+        if (nextIndex >= visibleGroups.Count)
+        {
+            nextIndex = 0;
+        }
+
+        var nextGroup = visibleGroups[nextIndex];
+        ClearInspector();
+        _activeInspectedGroup = nextGroup;
+        foreach (var item in nextGroup.Items.Take(MaxInspectedItems))
+        {
+            item.IsInspected = true;
+            InspectedItems.Add(new InspectedItemViewModel(item, LoadPreview(item)));
         }
 
         RefreshInspectorDiffs();

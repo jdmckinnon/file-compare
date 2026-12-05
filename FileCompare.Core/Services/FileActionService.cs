@@ -23,9 +23,22 @@ public static class FileActionService
 
             DuplicateFileItem keep = rule switch
             {
-                KeepRule.OldestCreationDate => group.Items.OrderBy(i => i.CreationTimeUtc).ThenBy(i => i.FullPath.Length).First(),
-                KeepRule.NewestModifiedDate => group.Items.OrderByDescending(i => i.LastWriteTimeUtc).ThenBy(i => i.FullPath.Length).First(),
-                KeepRule.ShortestPath => group.Items.OrderBy(i => i.FullPath.Length).ThenBy(i => i.CreationTimeUtc).First(),
+                KeepRule.OldestCreationDate => group.Items
+                    .OrderBy(i => i.LastWriteTimeUtc)
+                    .ThenBy(i => i.CreationTimeUtc)
+                    .ThenBy(i => i.FullPath.Length)
+                    .First(),
+                KeepRule.NewestModifiedDate => group.Items
+                    .OrderByDescending(i => i.LastWriteTimeUtc)
+                    .ThenByDescending(i => i.CreationTimeUtc)
+                    .ThenBy(i => i.FullPath.Length)
+                    .First(),
+                KeepRule.ShortestPath => group.Items
+                    .OrderBy(i => i.DirectoryPath.Length)
+                    .ThenBy(i => i.FileName.Length)
+                    .ThenBy(i => i.FileName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(i => i.CreationTimeUtc)
+                    .First(),
                 _ => group.Items[0]
             };
 
